@@ -11,7 +11,7 @@ import { Service, type Context } from '@deepseek-ai/cordis'
 import { dshHomePath } from '@deepseek-ai/dsh-home-paths'
 
 import { CapabilityStore } from './store.ts'
-import type { CapabilityRuntime } from './types.ts'
+import type { CapabilityRuntime, ChannelInstanceRuntime } from './types.ts'
 
 /**
  * Open the production capability store at its deployment path.
@@ -53,6 +53,15 @@ export class CapabilityRuntimeService extends Service {
       configured: this.store.hasBindings(agentPreset),
       runtimes: this.store.listRuntimes(agentPreset, capabilityId),
     }
+  }
+
+  /**
+   * Resolve one inbound bot instance for the authenticated channel gateway.
+   * @param instanceId - channel capability instance id.
+   * @returns enabled configuration and decrypted credential envelope.
+   */
+  resolveChannelInstance(instanceId: string): ChannelInstanceRuntime {
+    return this.store.getChannelInstanceRuntime(instanceId)
   }
 
   /**

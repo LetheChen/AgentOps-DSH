@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-Use this package to operate the AgentOps capability center and resolve the connector instance a tool may use. Definitions describe capabilities; instances hold deployment configuration, access policy, and sealed credentials; preset bindings authorize instances. The tool catalogue separates wired runtime handlers from interface-only declarations. Database bindings require an allowed table, and runtime resolution rejects missing, ambiguous, disabled, mismatched, or undecryptable instances. Control-plane state changes, audit, and outbox rows commit together.
+Use this package to operate the AgentOps capability center and resolve the connector instance a tool may use. Definitions describe capabilities; instances hold deployment configuration, access policy, and sealed credentials; preset bindings authorize instances. The tool catalogue separates wired runtime handlers from interface-only declarations. Database bindings require an allowed table, and runtime resolution rejects missing, ambiguous, disabled, mismatched, or undecryptable instances. Control-plane state changes, audit, and outbox rows commit together. The same store owns inbound-channel app identity, bot-to-preset bindings, external conversation mappings, deduplicated inbound events, turn associations, and reply delivery outbox rows.
 
 ## Table of Contents
 
@@ -52,9 +52,9 @@ Choose it for AgentOps connector instances, sealed credentials, Agent-preset bin
 
 | File | Responsibility |
 |---|---|
-| `src/schema.ts` | Versioned SQLite tables for definitions, instances, bindings, audit and outbox |
-| `src/store.ts` | Transactional writes, credential-safe projections, binding replacement and runtime resolution |
-| `src/http.ts` | Transport-neutral capability, instance, real connection-test, SSH host-key, database table listing, binding, tool-catalogue and audit routes |
+| `src/schema.ts` | Versioned SQLite tables for definitions, instances, bindings, channel control-plane state, audit and outbox |
+| `src/store.ts` | Transactional writes, credential-safe projections, preset and channel bindings, inbound/turn/outbox state and runtime resolution |
+| `src/http.ts` | Transport-neutral capability, instance, real connection-test, SSH host-key, database table listing, preset and bot binding, channel-session, tool-catalogue and audit routes |
 | `src/probe.ts` | Real SQLite/MySQL/PostgreSQL, SSH, webhook, Feishu docs, and Seeyon OA connection probes |
 | `src/ssh2.ts` | Named access to the `ssh2` CommonJS exports, including `Server` |
 | `src/mount-rpc.ts` | Authenticated `/api` RPC channel and exact browser bridge |
@@ -63,6 +63,7 @@ Choose it for AgentOps connector instances, sealed credentials, Agent-preset bin
 | `src/token-broker.ts` | Token minting, caching by instance, credential generation and request subject, and scoped invalidation |
 | `src/rest.ts` | Authenticated REST transport with one re-mint-and-retry on a rejected token |
 | `src/feishu-tools.ts` | Preset-scoped Feishu cloud-drive listing and document-reading tools |
+| `src/feishu-channel.ts` | Pure Feishu inbound event normalization, challenge extraction and reply payload builders |
 | `src/notify-tools.ts` | Preset-scoped Feishu and WeCom group notification tools |
 | `src/oa-affairs.ts` | Seeyon OA identity, route, response normalization, pagination and client-side filters |
 | `src/oa-tools.ts` | Preset-scoped Seeyon OA affairs tool |
@@ -97,7 +98,7 @@ The preset-scoped tools and DSH browser provider own their model-visible argumen
 <a id="known-limitations-and-deferred-work"></a>
 
 - **Legacy migration is deferred** — AgentOps Fernet credentials and existing `audit.db` rows require a separate migration slice.
-- **Runtime coverage is partial** — database query tools, the OA affairs tool, and Feishu cloud-document list/read consume preset-scoped capability instances; DSH browser-use is provided profile-wide through `@agentops/dsh-browser`. Tianyancha, Feishu spreadsheet, and document-write adapters still need wiring.
+- **Runtime coverage is partial** — database query tools, the OA affairs tool, and Feishu cloud-document list/read consume preset-scoped capability instances; DSH browser-use is provided profile-wide through `@agentops/dsh-browser`. Tianyancha, Feishu spreadsheet, and document-write adapters still need wiring. Inbound Feishu/WeCom bot definitions and channel control-plane storage are present; `@agentops/dsh-channel-gateway` consumes them for Feishu WebSocket or signed webhook ingress and preset-routed Sessions.
 - **Runtime token endpoints are declared, not discovered** — runtime REST tools state where their token comes from; OA and Feishu docs have bridged authentication-and-business probes.
 - **The OA tool covers collaboration affairs only** — pending and done. Official documents (`edoc`), form reading, and the affairs boxes that need a single-sign-on ticket are not reachable through it.
 - **OA permissions are selected by instance** — create one OA capability instance per REST credential or upstream permission profile; a preset binding chooses which one its tools may resolve.

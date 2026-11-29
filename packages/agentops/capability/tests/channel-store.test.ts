@@ -1,0 +1,177 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+
+import { CapabilityStore } from '../src/store.ts'
+import type { MasterKey } from '../../vault/src/crypto.ts'
+
+const key: MasterKey = { key: Buffer.alloc(32, 9), source: 'env' }
+
+function makeStore(): CapabilityStore {
+  return new CapabilityStore(':memory:', key)
+}
+
+function seedChannel(subject: CapabilityStore): void {
+  subject.saveInstance({
+    instanceId: 'feishu_personal',
+    capabilityId: 'feishu-im',
+    name: 'Personal Feishu bot',
+    config: { app_id: 'cli_test', base_url: 'https://open.feishu.cn', transport: 'webhook' },
+    secret: JSON.stringify({ version: 1, app_secret: 'secret', verification_token: 'verify', encrypt_key: 'encrypt' }),
+  })
+  subject.saveChannelAppIdentity({
+    platform: 'feishu',
+    externalAppId: 'cli_test',
+    channelInstanceId: 'feishu_personal',
+  })
+}
+
+void test('persists a bot binding, channel session, inbound delivery and outbox', () => {
+  const subject = makeStore()
+  try {
+    seedChannel(subject)
+    assert.equal(subject.getChannelAppIdentity('feishu', 'cli_test')?.channelInstanceId, 'feishu_personal')
+
+    const binding = subject.saveBotBinding({
+      channelInstanceId: 'feishu_personal',
+      agentPreset: 'manager',
+      permissionPreset: 'standard',
+      workspacePath: 'C:/workspace/manager',
+      deploymentMode: 'personal',
+      ownerExternalUserId: 'ou_owner',
+    })
+    assert.equal(binding.agentPreset, 'manager')
+    assert.deepEqual(binding.allowedChatIds, [])
+
+    const channel = subject.getOrCreateChannelSession({
+      id: 'channel_a',
+      channelInstanceId: 'feishu_personal',
+      platform: 'feishu',
+      externalChatId: 'oc_a',
+      externalThreadId: 'omt_a',
+      externalConversationKey: 'oc_a:omt_a',
+      sessionId: 'session-a',
+      agentPresetSnapshot: 'manager',
+    })
+    assert.equal(channel.sessionId, 'session-a')
+    assert.equal(subject.getOrCreateChannelSession({
+      channelInstanceId: 'feishu_personal',
+      platform: 'feishu',
+      externalChatId: 'oc_a',
+      externalThreadId: 'omt_a',
+      externalConversationKey: 'oc_a:omt_a',
+      sessionId: 'ignored',
+      agentPresetSnapshot: 'manager',
+    }).id, 'channel_a')
+
+    const inbound = subject.recordChannelInbound({
+      channelInstanceId: 'feishu_personal',
+      platformEventId: 'event_1',
+      platformMessageId: 'message_1',
+      externalChatId: 'oc_a',
+      externalThreadId: 'omt_a',
+      externalUserId: 'ou_owner',
+      source: { text: 'hello' },
+    })
+    assert.equal(inbound.duplicate, false)
+    assert.equal(subject.recordChannelInbound({
+      channelInstanceId: 'feishu_personal',
+      platformEventId: 'event_1',
+      platformMessageId: 'message_1',
+      externalChatId: 'oc_a',
+      externalThreadId: 'omt_a',
+      externalUserId: 'ou_owner',
+      source: { text: 'hello again' },
+    }).duplicate, true)
+    assert.equal(subject.listPendingChannelInbound().length, 1)
+    assert.equal(subject.listRecoverableChannelInbound().length, 1)
+
+    const turn = subject.saveChannelTurn({ inboundId: inbound.row.id, sessionId: 'session-a', turn: 1 })
+    assert.equal(subject.listRecoverableChannelInbound().length, 0)
+    assert.equal(turn.status, 'open')
+    assert.equal(subject.completeChannelTurn(inbound.row.id, 'completed')?.status, 'completed')
+
+    const outbox = subject.enqueueChannelOutbox({
+      inboundId: inbound.row.id,
+      sessionId: 'session-a',
+      turn: 1,
+      replyKey: 'session-a:1:message',
+      platformMessageId: 'message_1',
+      replyKind: 'final',
+      payload: { text: 'world' },
+    })
+    assert.equal(outbox.status, 'pending')
+    const due = subject.listDueChannelOutbox()
+    assert.equal(due.length, 1)
+    const claimed = subject.claimChannelOutbox(due[0]!.id)
+    assert.equal(claimed?.status, 'sending')
+    assert.equal(subject.completeChannelOutbox(due[0]!.id)?.status, 'sent')
+  } finally {
+    subject.close()
+  }
+})
+
+void test('rejects unsafe bot deployment policies before writing', () => {
+  const subject = makeStore()
+  try {
+    seedChannel(subject)
+    assert.throws(
+      () => subject.saveBotBinding({
+        channelInstanceId: 'feishu_personal',
+        agentPreset: 'manager',
+        permissionPreset: 'standard',
+        workspacePath: 'C:/workspace/manager',
+        deploymentMode: 'personal',
+      }),
+      /owner external user id/,
+    )
+    assert.throws(
+      () => subject.saveBotBinding({
+        channelInstanceId: 'feishu_personal',
+        agentPreset: 'manager',
+        permissionPreset: 'standard',
+        workspacePath: 'C:/workspace/manager',
+        deploymentMode: 'trusted_group',
+      }),
+      /allowed chat ids/,
+    )
+    assert.equal(subject.getBotBinding('feishu_personal'), null)
+  } finally {
+    subject.close()
+  }
+})
+
+void test('rejects unsafe inbound bot configuration and credential envelopes', () => {
+  const subject = makeStore()
+  try {
+    assert.throws(
+      () => subject.saveInstance({
+        instanceId: 'feishu_bad_url',
+        capabilityId: 'feishu-im',
+        name: 'Bad URL',
+        config: { app_id: 'cli_bad', base_url: 'https://example.com' },
+        secret: JSON.stringify({ version: 1, app_secret: 'secret', verification_token: 'verify', encrypt_key: 'encrypt' }),
+      }),
+      /飞书 API 地址仅支持/,
+    )
+    assert.throws(
+      () => subject.saveInstance({
+        instanceId: 'feishu_bad_secret',
+        capabilityId: 'feishu-im',
+        name: 'Bad secret',
+        config: { app_id: 'cli_bad', transport: 'webhook' },
+        secret: JSON.stringify({ version: 1, app_secret: 'secret' }),
+      }),
+      /应用凭证缺少 verification_token/,
+    )
+    const websocket = subject.saveInstance({
+      instanceId: 'feishu_websocket',
+      capabilityId: 'feishu-im',
+      name: 'WebSocket bot',
+      config: { app_id: 'cli_socket', transport: 'websocket' },
+      secret: JSON.stringify({ version: 1, app_secret: 'secret' }),
+    })
+    assert.equal(websocket.config.transport, 'websocket')
+  } finally {
+    subject.close()
+  }
+})

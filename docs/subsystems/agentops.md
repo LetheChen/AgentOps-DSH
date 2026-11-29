@@ -265,6 +265,13 @@ Root-owned runtime repository shared with preset-scoped tools.
 resolveSet(agentPreset: string, capabilityId: string): CapabilityToolResolution
 
 /**
+ * Resolve one inbound bot instance for the authenticated channel gateway.
+ * @param instanceId - channel capability instance id.
+ * @returns enabled configuration and decrypted credential envelope.
+ */
+resolveChannelInstance(instanceId: string): ChannelInstanceRuntime
+
+/**
  * Resolve one authorized runtime instance.
  * @param agentPreset - preset bound to the executing Agent.
  * @param capabilityId - capability family requested by the tool.
@@ -275,6 +282,38 @@ resolve(agentPreset: string, capabilityId: string, requestedInstanceId?: string)
 ```
 
 Source: [`packages/agentops/capability/src/runtime.ts`](../../packages/agentops/capability/src/runtime.ts)
+
+<a id="ctxchannelsessions--channelsessionservice"></a>
+
+### `ctx.channelSessions` — `ChannelSessionService`
+
+Root-owned channel session service shared by platform adapters.
+
+```ts cordis-catalog
+/**
+ * Resolve a live Agent, resume a cold Session, or create a new Session.
+ * @param input - channel binding, workspace and Agent composition.
+ * @returns the live Agent that owns the channel conversation.
+ */
+async ensure(input: ChannelSessionEnsureInput): Promise<Agent>
+
+/**
+ * Submit one normalized channel text as the next Agent turn.
+ * @param input - channel, inbound delivery, workspace and message text.
+ * @returns the Agent that accepted the message.
+ */
+async submit(input: ChannelSubmissionInput): Promise<Agent>
+
+/**
+ * Stop and drain every Agent handle owned by this bridge.
+ * @returns completion after all owned handles settle.
+ */
+async dispose(): Promise<void>
+```
+
+Types: [Agent](core.md)
+
+Source: [`packages/agentops/channel-gateway/src/session.ts`](../../packages/agentops/channel-gateway/src/session.ts)
 
 <a id="ctxdeployment--deploymentruntime"></a>
 

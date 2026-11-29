@@ -4901,6 +4901,7 @@ Imported as libraries by other packages; a `cordis.yml` cannot load them.
 | `@agentops/dsh-browser` | — | [`packages/agentops/browser/src/index.ts`](../packages/agentops/browser/src/index.ts) |
 | `@agentops/dsh-bundle` | — | [`packages/agentops/bundle/src/index.ts`](../packages/agentops/bundle/src/index.ts) |
 | `@agentops/dsh-capability` | — | [`packages/agentops/capability/src/index.ts`](../packages/agentops/capability/src/index.ts) |
+| `@agentops/dsh-channel-gateway` | — | [`packages/agentops/channel-gateway/src/index.ts`](../packages/agentops/channel-gateway/src/index.ts) |
 | `@agentops/dsh-contracts` | — | [`packages/agentops/contracts/src/index.ts`](../packages/agentops/contracts/src/index.ts) |
 | `@agentops/dsh-dag` | — | [`packages/agentops/dag/src/index.ts`](../packages/agentops/dag/src/index.ts) |
 | `@agentops/dsh-db` | — | [`packages/agentops/db/src/index.ts`](../packages/agentops/db/src/index.ts) |

@@ -24,6 +24,10 @@
     "./feishu-tools": {
       "default": "./lib/types/feishu-tools.js",
       "types": "./lib/types/feishu-tools.d.ts"
+    },
+    "./feishu-channel": {
+      "default": "./lib/types/feishu-channel.js",
+      "types": "./lib/types/feishu-channel.d.ts"
     }
   },
   "scripts": {

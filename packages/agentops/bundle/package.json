@@ -36,19 +36,20 @@
     "typescript": "^5.9.2"
   },
   "dependencies": {
+    "@agentops/dsh-capability": "workspace:*",
+    "@agentops/dsh-channel-gateway": "workspace:*",
+    "@agentops/dsh-client": "workspace:*",
+    "@agentops/dsh-dag": "workspace:*",
+    "@agentops/dsh-db": "workspace:*",
+    "@agentops/dsh-deployment": "workspace:*",
     "@agentops/dsh-host": "workspace:*",
     "@agentops/dsh-knowledge": "workspace:*",
-    "@agentops/dsh-dag": "workspace:*",
-    "@agentops/dsh-task": "workspace:*",
-    "@agentops/dsh-capability": "workspace:*",
-    "@agentops/dsh-ui-capability": "workspace:*",
-    "@agentops/dsh-client": "workspace:*",
-    "@agentops/dsh-security": "workspace:*",
-    "@agentops/dsh-workflow-catalog": "workspace:*",
-    "@agentops/dsh-db": "workspace:*",
-    "@agentops/dsh-vault": "workspace:*",
     "@agentops/dsh-log-collection": "workspace:*",
-    "@agentops/dsh-deployment": "workspace:*",
+    "@agentops/dsh-security": "workspace:*",
+    "@agentops/dsh-task": "workspace:*",
+    "@agentops/dsh-ui-capability": "workspace:*",
+    "@agentops/dsh-vault": "workspace:*",
+    "@agentops/dsh-workflow-catalog": "workspace:*",
     "@deepseek-ai/dsh-agent-preset-registry": "workspace:*"
   }
 }

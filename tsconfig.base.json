@@ -394,6 +394,7 @@
       "@agentops/dsh-capability": ["./packages/agentops/capability/src"],
       "@agentops/dsh-capability/oa-tools": ["./packages/agentops/capability/src/oa-tools.ts"],
       "@agentops/dsh-capability/feishu-tools": ["./packages/agentops/capability/src/feishu-tools.ts"],
+      "@agentops/dsh-capability/feishu-channel": ["./packages/agentops/capability/src/feishu-channel.ts"],
       "@agentops/dsh-browser": ["./packages/agentops/browser/src"],
       "@agentops/dsh-host": ["./packages/agentops/host/src"],
       "@agentops/dsh-knowledge": ["./packages/agentops/knowledge/src"],

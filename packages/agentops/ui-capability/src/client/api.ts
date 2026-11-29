@@ -127,6 +127,26 @@ export interface CapabilityApi {
    */
   replaceBindings(body: unknown, signal?: AbortSignal): Promise<CapabilityRpcResult>
   /**
+   * List bot-to-preset bindings.
+   * @param signal - the abort signal for the request.
+   * @returns the result envelope from the capability router.
+   */
+  listBotBindings(signal?: AbortSignal): Promise<CapabilityRpcResult>
+  /**
+   * Create or replace one bot-to-preset binding.
+   * @param instanceId - the bot capability instance id.
+   * @param body - routing, workspace, and deployment policy.
+   * @param signal - the abort signal for the request.
+   * @returns the result envelope from the capability router.
+   */
+  saveBotBinding(instanceId: string, body: unknown, signal?: AbortSignal): Promise<CapabilityRpcResult>
+  /**
+   * List external conversations mapped to DSH Sessions.
+   * @param signal - the abort signal for the request.
+   * @returns the result envelope from the capability router.
+   */
+  listChannelSessions(signal?: AbortSignal): Promise<CapabilityRpcResult>
+  /**
    * List the control-plane audit records.
    * @param signal - the abort signal for the request.
    * @returns the result envelope from the capability router.
@@ -180,6 +200,15 @@ export function createCapabilityApi(call: CapabilityRpcCall = postCapabilityRpc)
     },
     replaceBindings(body: unknown, signal?: AbortSignal) {
       return call(`${PREFIX}/bindings`, 'PUT', { body }, signal)
+    },
+    listBotBindings(signal?: AbortSignal) {
+      return call(`${PREFIX}/bot-bindings`, 'GET', {}, signal)
+    },
+    saveBotBinding(instanceId: string, body: unknown, signal?: AbortSignal) {
+      return call(`${PREFIX}/bot-bindings/${encodeURIComponent(instanceId)}`, 'PUT', { body }, signal)
+    },
+    listChannelSessions(signal?: AbortSignal) {
+      return call(`${PREFIX}/channel-sessions`, 'GET', {}, signal)
     },
     listAudit(signal?: AbortSignal) {
       return call(`${PREFIX}/audit`, 'GET', {}, signal)

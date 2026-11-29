@@ -275,6 +275,44 @@ describe('capability panel', () => {
     }])
   })
 
+  it('keeps a saved bot preset selectable when the live roster omits it', async () => {
+    const feishuInstance = {
+      ...instance,
+      instanceId: 'feishu_pudding',
+      capabilityId: 'feishu-im',
+      name: 'Pudding',
+      config: { app_id: 'cli_test', transport: 'websocket' },
+      accessPolicy: {},
+    }
+    const botBinding = {
+      channelInstanceId: 'feishu_pudding',
+      agentPreset: 'manager',
+      permissionPreset: 'workspace-write',
+      workspacePath: 'C:\\workspace\\manager',
+      deploymentMode: 'personal',
+      ownerExternalUserId: 'ou_test',
+      allowedChatIds: [],
+      enabled: true,
+      createdAt: '2026-11-29T00:00:00.000Z',
+      updatedAt: '2026-11-29T00:00:00.000Z',
+    }
+    vi.stubGlobal('fetch', vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      const body = envelopeOf(init)
+      if (body.endpoint.endsWith('/catalog')) return reply({ capabilities: [definition], integrations: [feishuInstance] })
+      if (body.endpoint.endsWith('/integrations')) return reply({ integrations: [feishuInstance] })
+      if (body.endpoint.endsWith('/tools')) return reply({ tools: [] })
+      if (body.endpoint.endsWith('/bot-bindings')) return reply({ bindings: [botBinding] })
+      if (body.endpoint.endsWith('/channel-sessions')) return reply({ sessions: [] })
+      if (body.endpoint.endsWith('/bindings')) return reply({ bindings: [] })
+      return reply({})
+    }))
+    render(<CapabilityPanel readPresets={async () => [{ id: 'SupAgent', name: 'SupAgent', isDefault: true }]} />)
+    await screen.findByText('Pudding')
+    fireEvent.click(screen.getByRole('button', { name: '机器人绑定' }))
+    const select = await screen.findByRole('combobox', { name: 'Preset Agent' })
+    await waitFor(() => { expect((select as HTMLSelectElement).value).toBe('manager') })
+    expect(screen.getByRole('option', { name: 'manager' })).toBeTruthy()
+  })
   it('opens an edit dialog with an empty secret and preserves it when left blank', async () => {
     const { bodies, calls } = install()
     render(<CapabilityPanel />)

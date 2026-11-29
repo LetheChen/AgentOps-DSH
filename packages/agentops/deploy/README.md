@@ -55,7 +55,7 @@ The Web entry is `http://<host>:3080`.
 | `/etc/agentops/agentops.patch.yml` | Mounted deployment patch: absolute root rows plus preset package names |
 | `/app/packages/agentops/bundle/presets/agents.generated.patch.yml` | Generated Agent presets applied as a second patch |
 
-Root rows address `/app/packages/agentops/*/lib/index.js` because `--patch` runs inside the image. Preset rows live in the Agent scope and must resolve by package name, so `bootstrap.mjs` links the packages into `$DSH_HOME/profiles/<profile>/node_modules/@agentops/*`. On every start it seeds the image assets into `$DSH_HOME/agentops` without overwriting existing files, then passes both patch layers to `dsh web`.
+Root rows address `/app/packages/agentops/*/lib/index.js` because `--patch` runs inside the image. Preset rows live in the Agent scope and must resolve by package name, so `bootstrap.mjs` links the packages into `$DSH_HOME/profiles/<profile>/node_modules/@agentops/*`. The root patch also mounts `@agentops/dsh-channel-gateway`; expose `/agentops/channels` through the deployment's public reverse proxy when inbound Feishu or WeCom bots are enabled. On every start it seeds the image assets into `$DSH_HOME/agentops` without overwriting existing files, then passes both patch layers to `dsh web`.
 
 </details>
 

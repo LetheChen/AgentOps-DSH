@@ -55,7 +55,7 @@ Web 入口为 `http://<host>:3080`。
 | `/etc/agentops/agentops.patch.yml` | 挂载的部署补丁：绝对路径根行加 preset 包名 |
 | `/app/packages/agentops/bundle/presets/agents.generated.patch.yml` | 作为第二层补丁应用的生成式 Agent preset |
 
-根行指向镜像内的 `/app/packages/agentops/*/lib/index.js`。preset 行位于 Agent 作用域，必须按包名解析，因此 `bootstrap.mjs` 会把包软链到 `$DSH_HOME/profiles/<profile>/node_modules/@agentops/*`。每次启动都会把镜像资产 seed 到 `$DSH_HOME/agentops`，不覆盖已有文件，然后把两层补丁都传给 `dsh web`。
+根行指向镜像内的 `/app/packages/agentops/*/lib/index.js`。preset 行位于 Agent 作用域，必须按包名解析，因此 `bootstrap.mjs` 会把包软链到 `$DSH_HOME/profiles/<profile>/node_modules/@agentops/*`。根补丁还挂载 `@agentops/dsh-channel-gateway`；启用了飞书或企业微信入站机器人时，需要通过部署的公网反向代理暴露 `/agentops/channels`。每次启动都会把镜像资产 seed 到 `$DSH_HOME/agentops`，不覆盖已有文件，然后把两层补丁都传给 `dsh web`。
 
 </details>
 

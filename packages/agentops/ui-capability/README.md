@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-Use this plugin as a standalone AgentOps capability-center screen in the DSH Web GUI. It lists capability definitions and connector instances, shows whether a credential is configured without revealing it, supports schema-driven instance create/edit/delete/test with an advanced-JSON fallback, edits the selected Agent preset's bindings from the live preset roster, renders a searchable tool catalogue with explicit runtime-versus-interface status, and provides the log-collection, business-deployment, and control-plane-audit panels. Every row and mutation comes from the capability RPC surface.
+Use this plugin as the AgentOps capability-center screen in the DSH Web GUI. It lists capabilities and connector instances without revealing credentials, supports schema-driven instance management and connectivity tests, edits preset tool bindings, and includes Bot bindings, log collection, deployment, and audit panels. All reads and mutations use the capability RPC surface.
 
 ## Table of Contents
 
@@ -50,7 +50,7 @@ Choose it when a profile needs the AgentOps capability-center screen. Use `@agen
 |---|---|
 | `src/client/index.ts` | Main panel registrations |
 | `src/client/api.ts` | Typed calls over the exact capability RPC bridge |
-| `src/client/panel.tsx` | Capability cards, instance table, searchable tool catalogue, forms, and bindings |
+| `src/client/panel.tsx` | Capability cards, instance table, searchable tool catalogue, forms, tool bindings, and bot bindings |
 | `src/client/deployment-panel.tsx` | Business deployment and build instance configuration |`r`n| `src/client/audit-panel.tsx` | Control-plane audit table and summary |
 | `src/client/style.css` | Panel layout using DSH theme tokens |
 

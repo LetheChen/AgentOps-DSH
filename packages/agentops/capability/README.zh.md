@@ -52,9 +52,9 @@ kind: "package-reference"
 
 | 文件 | 责任 |
 |---|---|
-| `src/schema.ts` | 能力定义、实例、绑定、审计与 outbox 的版本化表 |
-| `src/store.ts` | 事务写入、凭证安全投影、绑定替换与运行解析 |
-| `src/http.ts` | 传输无关的能力、实例、真实连接测试、SSH 主机指纹、数据库表清单、绑定、工具目录与审计路由 |
+| `src/schema.ts` | 能力定义、实例、绑定、渠道控制面状态、审计与 outbox 的版本化表 |
+| `src/store.ts` | 事务写入、凭证安全投影、preset 与渠道绑定、入站/turn/outbox 状态与运行解析 |
+| `src/http.ts` | 传输无关的能力、实例、真实连接测试、SSH 主机指纹、数据库表清单、preset 与机器人绑定、渠道会话、工具目录与审计路由 |
 | `src/probe.ts` | SQLite/MySQL/PostgreSQL、SSH、Webhook、飞书文档与致远 OA 的真实连接探测 |
 | `src/ssh2.ts` | 对 `ssh2` CommonJS 导出的具名访问，包含 `Server` |
 | `src/mount-rpc.ts` | 已认证 `/api` RPC 通道与精确浏览器 bridge |
@@ -63,6 +63,7 @@ kind: "package-reference"
 | `src/token-broker.ts` | 按实例、凭证版本与请求身份缓存 token，并按作用域失效 |
 | `src/rest.ts` | 自动注入 token、401 时按身份重新获取并重试一次的 REST 传输 |
 | `src/feishu-tools.ts` | preset 作用域的飞书云空间目录与云文档读取工具 |
+| `src/feishu-channel.ts` | 纯函数式的飞书入站事件归一、challenge 提取与回复载荷构造 |
 | `src/notify-tools.ts` | preset 作用域的飞书与企业微信群通知工具 |
 | `src/oa-affairs.ts` | 致远 OA 身份、路由、响应归一、分页与客户端过滤 |
 | `src/oa-tools.ts` | preset 作用域的致远 OA 事项工具 |
@@ -97,7 +98,7 @@ preset 作用域工具与 DSH 浏览器 provider 负责自己的模型参数与�
 <a id="known-limitations-and-deferred-work"></a>
 
 - **旧数据迁移尚未完成** — AgentOps Fernet 凭证和既有 `audit.db` 行需要独立迁移切片。
-- **运行覆盖仍属部分完成** — 数据库查询工具、OA 事项工具和飞书云文档目录/正文读取已消费 preset 作用域的能力实例；DSH browser-use 通过 `@agentops/dsh-browser` 在 profile 层提供。天眼查、飞书电子表格与文档写入仍需接线。
+- **运行覆盖仍属部分完成** — 数据库查询工具、OA 事项工具和飞书云文档目录/正文读取已消费 preset 作用域的能力实例；DSH browser-use 通过 `@agentops/dsh-browser` 在 profile 层提供。天眼查、飞书电子表格与文档写入仍需接线。飞书/企微入站机器人定义与渠道控制面存储已存在；`@agentops/dsh-channel-gateway` 使用它们承接飞书 WebSocket 或带签名 Webhook 入站，并路由到 preset Session。
 - **运行期 token 端点只声明、不自动发现** — 运行期 REST 工具自行声明 token 来源；OA 与飞书文档已具备认证加业务探测。
 - **OA 权限通过实例选择** — 每个 REST 凭证或上游权限场景建立一个 OA 能力实例；preset 绑定决定 Agent 可解析哪一个。
 - **OA 工具只覆盖协同事项** — 当前支持待办与已办；公文、表单读取以及需要单点登录 ticket 的事项盒尚未接入。

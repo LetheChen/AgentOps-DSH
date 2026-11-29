@@ -569,6 +569,7 @@
     { "path": "./packages/lsp/tool-lsp" },
     { "path": "./packages/agentops/contracts" },
     { "path": "./packages/agentops/capability" },
+    { "path": "./packages/agentops/channel-gateway" },
     { "path": "./packages/agentops/workspace-layout" },
     { "path": "./packages/agentops/workflow-compiler" },
     { "path": "./packages/agentops/workflow-catalog" },

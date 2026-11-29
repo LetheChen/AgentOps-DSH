@@ -89,6 +89,29 @@ interface CapabilityBinding {
   readonly enabled: boolean
 }
 
+interface BotBindingView {
+  readonly channelInstanceId: string
+  readonly agentPreset: string
+  readonly permissionPreset: string
+  readonly workspacePath: string
+  readonly deploymentMode: 'personal' | 'trusted_group'
+  readonly ownerExternalUserId: string | null
+  readonly allowedChatIds: readonly string[]
+  readonly enabled: boolean
+}
+
+interface ChannelSessionView {
+  readonly id: string
+  readonly channelInstanceId: string
+  readonly platform: 'feishu' | 'wecom'
+  readonly externalChatId: string
+  readonly externalThreadId: string
+  readonly sessionId: string
+  readonly agentPresetSnapshot: string
+  readonly status: 'creating' | 'ready' | 'archived' | 'error'
+  readonly lastActiveAt: string
+}
+
 interface Draft {
   readonly instanceId?: string
   readonly capabilityId: string
@@ -326,7 +349,7 @@ export function CapabilityPanel({ readPresets }: { readonly readPresets?: Capabi
   const [agentPresets, setAgentPresets] = useState(EMPTY_PRESETS)
   const [agentPreset, setAgentPreset] = useState('')
   const [presetError, setPresetError] = useState<string | null>(null)
-  const [tab, setTab] = useState<'instances' | 'tools' | 'bindings'>('instances')
+  const [tab, setTab] = useState<'instances' | 'tools' | 'bindings' | 'channels'>('instances')
   const [search, setSearch] = useState('')
   const [instanceCategory, setInstanceCategory] = useState('all')
   const [instanceCapabilityId, setInstanceCapabilityId] = useState('all')
@@ -742,6 +765,7 @@ export function CapabilityPanel({ readPresets }: { readonly readPresets?: Capabi
         <button type="button" className={`ao-capability-tab ${tab === 'instances' ? 'active' : ''}`} onClick={() => { setTab('instances') }}>连接器实例</button>
         <button type="button" className={`ao-capability-tab ${tab === 'tools' ? 'active' : ''}`} onClick={() => { setTab('tools') }}>工具与接口</button>
         <button type="button" className={`ao-capability-tab ${tab === 'bindings' ? 'active' : ''}`} onClick={() => { setTab('bindings') }}>Agent 授权</button>
+        <button type="button" className={`ao-capability-tab ${tab === 'channels' ? 'active' : ''}`} onClick={() => { setTab('channels') }}>{t('tab.channels')}</button>
         <div className="ao-capability-control-note">统一判定 = 工作区权限 ∩ Agent 工具授权（denied 优先） ∩ 实例绑定 ∩ 实例启用且凭证可解析 ∩ 运行时可用</div>
       </div>
 
@@ -962,6 +986,17 @@ export function CapabilityPanel({ readPresets }: { readonly readPresets?: Capabi
             </div>
           )}
         </section>
+      ) : null}
+
+      {tab === 'channels' ? (
+        <BotBindingPanel
+          api={api}
+          instances={instances}
+          presets={agentPresets}
+          t={t}
+          onError={setError}
+          onNotice={setNotice}
+        />
       ) : null}
 
       {tab === 'bindings' ? (
@@ -1253,6 +1288,225 @@ export function CapabilityPanel({ readPresets }: { readonly readPresets?: Capabi
         </div>
       )}
     </div>
+  )
+}
+
+/** Bot-to-preset routing editor kept separate from tool authorization. */
+function BotBindingPanel({ api, instances, presets, t, onError, onNotice }: {
+  readonly api: ReturnType<typeof createCapabilityApi>
+  readonly instances: readonly IntegrationInstance[]
+  readonly presets: readonly AgentPreset[]
+  readonly t: (key: keyof typeof copy) => string
+  readonly onError: (message: string | null) => void
+  readonly onNotice: (message: string | null) => void
+}): ReactElement {
+  const botInstances = useMemo(
+    () => instances.filter(item => item.capabilityId === 'feishu-im' || item.capabilityId === 'wecom-app'),
+    [instances],
+  )
+  const [bindings, setBindings] = useState<readonly BotBindingView[]>([])
+  const [sessions, setSessions] = useState<readonly ChannelSessionView[]>([])
+  const [selected, setSelected] = useState('')
+  const [agentPreset, setAgentPreset] = useState('')
+  const [permissionPreset, setPermissionPreset] = useState('workspace-write')
+  const [workspacePath, setWorkspacePath] = useState('')
+  const [deploymentMode, setDeploymentMode] = useState<'personal' | 'trusted_group'>('personal')
+  const [ownerId, setOwnerId] = useState('')
+  const [allowedChatIds, setAllowedChatIds] = useState('')
+  const [enabled, setEnabled] = useState(true)
+  const [busy, setBusy] = useState(false)
+  const selectedBinding = bindings.find(item => item.channelInstanceId === selected)
+  const agentPresetOptions = useMemo(() => {
+    const saved = selectedBinding?.agentPreset
+    if (saved === undefined || saved === '' || presets.some(item => item.id === saved)) return presets
+    return [{ id: saved, name: saved, isDefault: false }, ...presets]
+  }, [presets, selectedBinding])
+  const selectedPlatform = botInstances.find(item => item.instanceId === selected)?.capabilityId === 'wecom-app' ? 'wecom' : 'feishu'
+  const channelStatusLabel = (status: ChannelSessionView['status']): string => {
+    switch (status) {
+      case 'creating': return t('channels.status.creating')
+      case 'ready': return t('channels.status.ready')
+      case 'archived': return t('channels.status.archived')
+      case 'error': return t('channels.status.error')
+      default: return status
+    }
+  }
+
+  const load = useCallback(async (): Promise<void> => {
+    const [bindingResult, sessionResult] = await Promise.all([
+      api.listBotBindings(), api.listChannelSessions(),
+    ])
+    const firstError = errorOf(bindingResult) ?? errorOf(sessionResult)
+    if (firstError !== null) {
+      onError(firstError)
+      return
+    }
+    const nextBindings = valueOf(bindingResult, 'bindings')
+    const nextSessions = valueOf(sessionResult, 'sessions')
+    if (!Array.isArray(nextBindings) || !Array.isArray(nextSessions)) {
+      onError(t('error.load'))
+      return
+    }
+    setBindings(nextBindings as BotBindingView[])
+    setSessions(nextSessions as ChannelSessionView[])
+  }, [api, onError, t])
+
+  useEffect(() => { void load() }, [load])
+
+  useEffect(() => {
+    if (selected !== '' && botInstances.some(item => item.instanceId === selected)) return
+    setSelected(botInstances[0]?.instanceId ?? '')
+  }, [botInstances, selected])
+
+  useEffect(() => {
+    if (selected === '') return
+    const binding = bindings.find(item => item.channelInstanceId === selected)
+    setAgentPreset(binding?.agentPreset ?? presets[0]?.id ?? '')
+    setPermissionPreset(binding?.permissionPreset ?? 'workspace-write')
+    setWorkspacePath(binding?.workspacePath ?? '')
+    setDeploymentMode(binding?.deploymentMode ?? 'personal')
+    setOwnerId(binding?.ownerExternalUserId ?? '')
+    setAllowedChatIds(binding?.allowedChatIds.join(', ') ?? '')
+    setEnabled(binding?.enabled ?? true)
+  }, [bindings, presets, selected])
+
+  const save = async (): Promise<void> => {
+    onError(null)
+    onNotice(null)
+    if (selected === '' || agentPreset.trim() === '' || permissionPreset.trim() === '' || workspacePath.trim() === '') {
+      onError(t('error.save'))
+      return
+    }
+    if (deploymentMode === 'personal' && ownerId.trim() === '') {
+      onError(t('channels.owner'))
+      return
+    }
+    setBusy(true)
+    const result = await api.saveBotBinding(selected, {
+      agent_preset: agentPreset.trim(),
+      permission_preset: permissionPreset.trim(),
+      workspace_path: workspacePath.trim(),
+      deployment_mode: deploymentMode,
+      owner_external_user_id: deploymentMode === 'personal' ? ownerId.trim() : null,
+      allowed_chat_ids: deploymentMode === 'trusted_group'
+        ? allowedChatIds.split(',').map(item => item.trim()).filter(Boolean)
+        : [],
+      enabled,
+    })
+    setBusy(false)
+    if (!result.ok) {
+      onError(errorOf(result) ?? t('error.save'))
+      return
+    }
+    onNotice(t('channels.saved'))
+    await load()
+  }
+
+  return (
+    <section className="ao-capability-section">
+      <SectionTitle title={t('tab.channels')} description={t('channels.description')} />
+      {botInstances.length === 0 ? <div className="ao-capability-state">{t('channels.emptyInstances')}</div> : (
+        <>
+          <div className="ao-capability-command-bar">
+            <label className="ao-capability-field">
+              <span className="ao-capability-field-label">{t('channels.instance')}</span>
+              <select value={selected} onChange={(event) => { setSelected(event.target.value) }}>
+                {botInstances.map(item => <option key={item.instanceId} value={item.instanceId}>{item.name} · {item.capabilityId}</option>)}
+              </select>
+            </label>
+            <div className="ao-capability-muted ao-capability-mono">
+              {t('channels.callback').replace('{instanceId}', selected).replace('{platform}', selectedPlatform)}
+            </div>
+          </div>
+          <div className="ao-capability-schema-fields">
+            <label className="ao-capability-field">
+              <span className="ao-capability-field-label">{t('channels.agent')}</span>
+              {presets.length === 0 ? (
+                <input value={agentPreset} onChange={(event) => { setAgentPreset(event.target.value) }} />
+              ) : (
+                <select value={agentPreset} onChange={(event) => { setAgentPreset(event.target.value) }}>
+                  {agentPresetOptions.map(preset => <option key={preset.id} value={preset.id}>{preset.name ?? preset.id}</option>)}
+                </select>
+              )}
+            </label>
+            <label className="ao-capability-field">
+              <span className="ao-capability-field-label">{t('channels.permission')}</span>
+              <input value={permissionPreset} onChange={(event) => { setPermissionPreset(event.target.value) }} />
+            </label>
+            <label className="ao-capability-field">
+              <span className="ao-capability-field-label">{t('channels.workspace')}</span>
+              <input value={workspacePath} onChange={(event) => { setWorkspacePath(event.target.value) }} placeholder="C:\workspace\agent" />
+            </label>
+            <label className="ao-capability-field">
+              <span className="ao-capability-field-label">{t('channels.mode')}</span>
+              <select value={deploymentMode} onChange={(event) => { setDeploymentMode(event.target.value === 'trusted_group' ? 'trusted_group' : 'personal') }}>
+                <option value="personal">{t('channels.mode.personal')}</option>
+                <option value="trusted_group">{t('channels.mode.group')}</option>
+              </select>
+            </label>
+            {deploymentMode === 'personal' ? (
+              <label className="ao-capability-field">
+                <span className="ao-capability-field-label">{t('channels.owner')}</span>
+                <input value={ownerId} onChange={(event) => { setOwnerId(event.target.value) }} placeholder="ou_xxx / userid" />
+              </label>
+            ) : (
+              <label className="ao-capability-field">
+                <span className="ao-capability-field-label">{t('channels.allowedChats')}</span>
+                <input value={allowedChatIds} onChange={(event) => { setAllowedChatIds(event.target.value) }} placeholder="oc_xxx, oc_yyy" />
+              </label>
+            )}
+            <label className="ao-capability-checkbox-row">
+              <input type="checkbox" checked={enabled} onChange={(event) => { setEnabled(event.target.checked) }} />
+              {t('channels.enabled')}
+            </label>
+          </div>
+          <div className="ao-capability-actions">
+            <button type="button" className="ao-capability-btn primary" disabled={busy} onClick={() => { void save() }}>{t('channels.save')}</button>
+          </div>
+          <h3>{t('channels.bindings')}</h3>
+          {bindings.length === 0 ? <div className="ao-capability-state">{t('channels.emptyBindings')}</div> : (
+            <div className="ao-capability-table-wrap">
+              <table className="ao-capability-table">
+                <thead><tr>
+                  <th>{t('channels.col.instance')}</th><th>{t('channels.col.agent')}</th><th>{t('channels.col.permission')}</th>
+                  <th>{t('channels.col.workspace')}</th><th>{t('channels.col.mode')}</th><th>{t('channels.col.status')}</th>
+                </tr></thead>
+                <tbody>{bindings.map(item => (
+                  <tr key={item.channelInstanceId}>
+                    <td className="ao-capability-mono">{item.channelInstanceId}</td>
+                    <td>{item.agentPreset}</td>
+                    <td>{item.permissionPreset}</td>
+                    <td className="ao-capability-mono">{item.workspacePath}</td>
+                    <td>{item.deploymentMode === 'personal' ? t('channels.mode.personal') : t('channels.mode.group')}</td>
+                    <td><CapabilityPill tone={item.enabled ? 'ok' : 'muted'}>{item.enabled ? t('instance.status.enabled') : t('instance.status.disabled')}</CapabilityPill></td>
+                  </tr>
+                ))}</tbody>
+              </table>
+            </div>
+          )}
+          <h3>{t('channels.sessions')}</h3>
+          {sessions.length === 0 ? <div className="ao-capability-state">{t('channels.sessions.empty')}</div> : (
+            <div className="ao-capability-table-wrap">
+              <table className="ao-capability-table">
+                <thead><tr>
+                  <th>{t('channels.col.instance')}</th><th>{t('channels.col.chat')}</th><th>{t('channels.col.session')}</th>
+                  <th>{t('channels.col.agent')}</th><th>{t('channels.col.status')}</th>
+                </tr></thead>
+                <tbody>{sessions.map(item => (
+                  <tr key={item.id}>
+                    <td className="ao-capability-mono">{item.channelInstanceId}</td>
+                    <td className="ao-capability-mono">{item.externalChatId}{item.externalThreadId === '' ? '' : ` / ${item.externalThreadId}`}</td>
+                    <td className="ao-capability-mono">{item.sessionId}</td>
+                    <td>{item.agentPresetSnapshot}</td>
+                    <td><CapabilityPill tone={item.status === 'ready' ? 'ok' : item.status === 'error' ? 'err' : 'muted'}>{channelStatusLabel(item.status)}</CapabilityPill></td>
+                  </tr>
+                ))}</tbody>
+              </table>
+            </div>
+          )}
+        </>
+      )}
+    </section>
   )
 }
 

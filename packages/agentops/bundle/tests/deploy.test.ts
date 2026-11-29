@@ -38,7 +38,7 @@ void test('部署：挂载补丁的 root 行都指向镜像内绝对路径', () 
   const rootRows = rows.filter(row => row.config?.plugins === undefined)
   const presetRows = rows.flatMap(row => row.config?.plugins ?? [])
 
-  assert.equal(rootRows.length, 13, `root 行应为 13 个，实际 ${rootRows.length}`)
+  assert.equal(rootRows.length, 14, `root 行应为 14 个，实际 ${rootRows.length}`)
   for (const row of rootRows) {
     assert.ok(row.name.startsWith('/app/packages/agentops/'), `${row.id} 不是镜像内绝对路径：${row.name}`)
   }
@@ -52,7 +52,7 @@ void test('部署：挂载补丁的 root 行都指向镜像内绝对路径', () 
 void test('部署：bootstrap 链接的包都存在', () => {
   const source = readFileSync(join(deployDir, 'bootstrap.mjs'), 'utf8')
   const listed = [...source.matchAll(/'([a-z-]+)'/g)].map(match => match[1])
-  const packages = ['host', 'knowledge', 'dag', 'task', 'vault', 'capability', 'log-collection', 'deployment', 'ui-capability', 'security', 'db', 'workflow-catalog', 'client', 'bundle']
+  const packages = ['host', 'knowledge', 'dag', 'task', 'vault', 'capability', 'channel-gateway', 'log-collection', 'deployment', 'ui-capability', 'security', 'db', 'workflow-catalog', 'client', 'bundle']
   for (const name of packages) {
     assert.ok(listed.includes(name), `bootstrap 未链接 ${name}`)
     assert.ok(existsSync(resolve(deployDir, '..', name, 'package.json')), `包不存在：${name}`)
