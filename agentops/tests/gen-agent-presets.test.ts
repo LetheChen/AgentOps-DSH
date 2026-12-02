@@ -98,6 +98,7 @@ test('映射到未知的自有插件 → 立即抛错', () => {
 
 test('KNOWN_TOOLS 覆盖十一个自有插件', () => {
   assert.deepEqual(Object.keys(KNOWN_TOOLS).sort(), [
+    '@agentops/dsh-capability/account-tools',
     '@agentops/dsh-capability/feishu-tools', '@agentops/dsh-capability/oa-tools',
     '@agentops/dsh-capability/tools', '@agentops/dsh-dag/tools',
     '@agentops/dsh-db/tools', '@agentops/dsh-deployment/tools', '@agentops/dsh-host/tools',
@@ -158,13 +159,17 @@ test('全部作者面 Agent 都是合法 YAML，且每个都能生成 preset', (
     'build_operator', 'coding_agent', 'deploy_operator', 'log_analyst', 'log_puller', 'manager',
     'multi-agent-report', 'oa_assistant',
     'proposal_planner', 'quality_inspector', 'smart_analysis', 'smart_approval', 'smart_form',
-    'smart_ops', 'smart_query', 'task_conductor', 'task_decomposer', 'task_dispatcher',
-    'task_inbox', 'task_monitor', 'task_planner', 'video_creator', 'weekly-reporter',
+    'smart_ops', 'smart_query', 'system_ops', 'task_conductor', 'task_decomposer', 'task_dispatcher',
+    'task_inbox', 'task_monitor', 'task_planner', 'video_creator', 'video_sample_producer', 'video_scriptwriter',
+    'video_strategist', 'weekly-reporter',
   ])
 
   const actualToolMap = load(readFileSync(new URL('../mappings/tool-map.yaml', import.meta.url), 'utf8')) as Parameters<typeof buildPreset>[1]
   const actualKbMap = load(readFileSync(new URL('../mappings/kb-map.yaml', import.meta.url), 'utf8')) as Parameters<typeof buildPreset>[2]
-  const text = renderPatch(agents.map(item => buildPreset(item, actualToolMap, actualKbMap)), { agents })
+  const delegable = agents
+    .filter(item => item.agent_id !== 'manager' && item.delegable !== false)
+    .map(item => item.agent_id)
+  const text = renderPatch(agents.map(item => buildPreset(item, actualToolMap, actualKbMap, {}, delegable)), { agents })
   for (const item of agents) {
     assert.match(text, new RegExp(`id: preset-agent-${item.agent_id.replaceAll('-', '\\-')}`))
   }
@@ -173,6 +178,14 @@ test('全部作者面 Agent 都是合法 YAML，且每个都能生成 preset', (
     const preset = parsed[0].insert.find(row => row.config.id === item.agent_id)
     assert.equal(preset.config.hidden === true, item.agent_id !== 'manager')
   }
+
+  const managerPreset = parsed[0].insert.find((row: { config: { id: string } }) => row.config.id === 'manager')
+  const subagentRow = managerPreset?.config.plugins.find((row: { name?: string }) => row.name === '@deepseek-ai/dsh-tool-subagent')
+  const allowed: string[] = (subagentRow?.config as { allowedAgentPresets?: string[] } | undefined)?.allowedAgentPresets ?? []
+  assert.ok(allowed.includes('system_ops'), 'manager should delegate to system_ops')
+  assert.ok(allowed.includes('smart_ops'), 'manager should delegate to smart_ops')
+  assert.equal(allowed.includes('smart_approval'), false, 'interactive smart_approval is not delegable')
+  assert.equal(allowed.includes('smart_form'), false, 'interactive smart_form is not delegable')
 
   const logPuller = agents.find(item => item.agent_id === 'log_puller')!
   const policy = buildPreset(logPuller, actualToolMap, actualKbMap).rows.find(row => row.id === 'tool-policy')

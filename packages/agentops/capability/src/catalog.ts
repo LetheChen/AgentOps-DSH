@@ -96,6 +96,25 @@ export const BUILTIN_CAPABILITIES: readonly CapabilityDefinition[] = [
     credentialRequired: true,
   },
   {
+    capabilityId: 'account-host',
+    name: '账号托管',
+    category: 'business',
+    provider: 'web',
+    description: '为任意 Web 业务系统托管网页登录账号；密码只进入加密凭证，由 Agent 代填登录表单。',
+    transports: ['browser'],
+    configSchema: [
+      f('login_url', '登录地址', 'string', { placeholder: 'https://oa.example.com/login' }),
+      f('username', '账号'),
+      credentialField('密码', {
+        description: '网页登录密码；加密保存，Agent 只能调用代填，不能读取明文。',
+      }),
+    ],
+    riskLevel: 'high',
+    authorizationCapabilityId: 'account-host',
+    supportsInstances: true,
+    credentialRequired: true,
+  },
+  {
     capabilityId: 'feishu-docs',
     name: '飞书文档',
     category: 'collaboration',

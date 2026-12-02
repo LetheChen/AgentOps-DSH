@@ -28,6 +28,10 @@ keys:
     domain: smart_ops
     space: ops
     note: "运维手册"
+  system_ops_kb:
+    domain: system_ops
+    space: ops
+    note: "业务系统运维手册（CRM/OA 等）"
   content_creation:
     domain: video_production
     space: content_creation

@@ -120,12 +120,12 @@ void test('resolves a business-local subdirectory and rejects traversal', () => 
       ownerDomain: 'smart_approval',
       sshInstanceId: 'maxkb',
       remotePaths: ['/opt/logs/oa_audit.log'],
-      localSubdir: 'smart-approval/logs',
+      localSubdir: 'ai-agent-platform/logs',
       localMaxDays: 7,
       actor: 'owner',
     })
-    assert.equal(task.localSubdir, 'smart-approval/logs')
-    assert.equal(store.resolveTaskDirectory(task), join(root, 'smart-approval', 'logs'))
+    assert.equal(task.localSubdir, 'ai-agent-platform/logs')
+    assert.equal(store.resolveTaskDirectory(task), join(root, 'ai-agent-platform', 'logs'))
     assert.throws(
       () => store.create({
         tenantKey: 'tenant-a', taskId: 'escape', name: 'Escape', ownerDomain: 'smart_approval',

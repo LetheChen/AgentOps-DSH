@@ -39,3 +39,18 @@ void test('migrates a version-one database by adding channel tables', () => {
     db.close()
   }
 })
+
+void test('migrates a version-two database by adding the session title column', () => {
+  const db = new DatabaseSync(':memory:')
+  try {
+    createCapabilitySchema(db)
+    db.exec('ALTER TABLE channel_sessions DROP COLUMN title')
+    db.exec('PRAGMA user_version = 2')
+    migrateCapabilitySchema(db, 2)
+    assert.equal(readSchemaVersion(db), SCHEMA_VERSION)
+    const names = new Set((db.prepare("SELECT name FROM pragma_table_info('channel_sessions')").all() as { name: string }[]).map(row => row.name))
+    assert.equal(names.has('title'), true)
+  } finally {
+    db.close()
+  }
+})

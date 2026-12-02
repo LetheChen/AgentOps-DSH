@@ -165,3 +165,24 @@ export function feishuPostReply(
     }),
   }
 }
+
+/**
+ * Build the JSON message content for a Feishu interactive Markdown card reply.
+ * The card v2 markdown element renders headings, lists, emphasis, links, and code blocks.
+ * @param content - Markdown source rendered by the card.
+ * @returns the reply API message body.
+ */
+export function feishuMarkdownReply(content: string): { readonly msg_type: 'interactive'; readonly content: string } {
+  return {
+    msg_type: 'interactive',
+    content: JSON.stringify({
+      schema: '2.0',
+      config: { wide_screen_mode: true },
+      body: {
+        elements: [
+          { tag: 'markdown', content },
+        ],
+      },
+    }),
+  }
+}

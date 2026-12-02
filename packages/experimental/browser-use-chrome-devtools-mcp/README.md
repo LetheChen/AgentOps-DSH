@@ -42,6 +42,8 @@ Use `mode: attach` and set `endpoint` to an HTTP(S) debugging URL or WS(S) brows
 | `mode` | required | `launch` or `attach`, fixed for this provider activation |
 | `headless` | `true` | Launch without a visible window |
 | `executablePath` | upstream discovery | Chromium executable for launch |
+| `launchArgs` | empty | Additional Chromium arguments forwarded to the upstream server at launch |
+| `screencast` | `false` | Expose the upstream experimental `screencast_start` / `screencast_stop` tools; requires `ffmpeg` |
 | `endpoint` | required for attach | Existing browser debugging endpoint |
 | `toolCallTimeoutMs` | MCP client default | Per-call timeout in milliseconds |
 

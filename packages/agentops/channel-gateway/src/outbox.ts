@@ -33,8 +33,19 @@ export interface ChannelReplyTransport {
   send(runtime: ChannelInstanceRuntime, target: string, sourceMessageId: string, text: string): Promise<void>
 }
 
+/** Streaming card operations used by the channel reply collector. */
+export interface ChannelStreamTransport {
+  /**
+   * Send one streaming card reply.
+   * @returns the platform message id used by later updates, or empty when the platform has no card updates.
+   */
+  sendCard(runtime: ChannelInstanceRuntime, target: string, sourceMessageId: string, markdown: string): Promise<string>
+  /** Replace the content of one streaming card. */
+  updateCard(runtime: ChannelInstanceRuntime, messageId: string, markdown: string): Promise<void>
+}
+
 /** Production transport over Feishu and WeCom application-message APIs. */
-export class PlatformReplyTransport implements ChannelReplyTransport {
+export class PlatformReplyTransport implements ChannelReplyTransport, ChannelStreamTransport {
   readonly #feishu: FeishuApiClient
   readonly #wecom: WeComApiClient
 
@@ -54,6 +65,22 @@ export class PlatformReplyTransport implements ChannelReplyTransport {
       return
     }
     await this.#wecom.sendText(credentials, runtime.credentialGeneration, target, text)
+  }
+
+  async sendCard(runtime: ChannelInstanceRuntime, target: string, sourceMessageId: string, markdown: string): Promise<string> {
+    const credentials = parseChannelCredentials(runtime)
+    if (credentials.platform === 'feishu') {
+      return this.#feishu.replyCard(credentials, runtime.credentialGeneration, sourceMessageId, markdown)
+    }
+    await this.#wecom.sendText(credentials, runtime.credentialGeneration, target, markdown)
+    return ''
+  }
+
+  async updateCard(runtime: ChannelInstanceRuntime, messageId: string, markdown: string): Promise<void> {
+    const credentials = parseChannelCredentials(runtime)
+    if (credentials.platform === 'feishu') {
+      await this.#feishu.updateCard(credentials, runtime.credentialGeneration, messageId, markdown)
+    }
   }
 }
 

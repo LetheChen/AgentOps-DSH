@@ -34,6 +34,11 @@
           - id: agentops-db-tools
             name: '@agentops/dsh-db/tools'
 
+          - id: agentops-account-tools
+            name: '@agentops/dsh-capability/account-tools'
+            config:
+              agentPreset: agentops
+
 
 
 

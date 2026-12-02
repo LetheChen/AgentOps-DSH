@@ -6,6 +6,7 @@
 
 export { BUILTIN_CAPABILITIES, BUILTIN_CAPABILITY_TOOLS, capabilitiesByTransport, listCapabilityTools } from './catalog.ts'
 export { CapabilityError } from './errors.ts'
+export { TOOL_NAMES as ACCOUNT_HOST_TOOL_NAMES } from './account-tools.ts'
 export { listDatabaseTables, probeCapabilityInstance, probeSshHostKey, probeWebhook } from './probe.ts'
 export type { CapabilityProbeResult, DatabaseTableInfo, DatabaseTablesResult, SshHostKeyProbeResult } from './probe.ts'
 export {

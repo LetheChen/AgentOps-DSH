@@ -51,8 +51,10 @@ void test('persists a bot binding, channel session, inbound delivery and outbox'
       externalConversationKey: 'oc_a:omt_a',
       sessionId: 'session-a',
       agentPresetSnapshot: 'manager',
+      title: '部署提醒',
     })
     assert.equal(channel.sessionId, 'session-a')
+    assert.equal(channel.title, '部署提醒')
     assert.equal(subject.getOrCreateChannelSession({
       channelInstanceId: 'feishu_personal',
       platform: 'feishu',
@@ -171,6 +173,39 @@ void test('rejects unsafe inbound bot configuration and credential envelopes', (
       secret: JSON.stringify({ version: 1, app_secret: 'secret' }),
     })
     assert.equal(websocket.config.transport, 'websocket')
+  } finally {
+    subject.close()
+  }
+})
+
+void test('rebinds a conversation to a fresh Session when the previous one is archived', () => {
+  const subject = makeStore()
+  try {
+    seedChannel(subject)
+    subject.saveBotBinding({
+      channelInstanceId: 'feishu_personal',
+      agentPreset: 'manager',
+      permissionPreset: 'standard',
+      workspacePath: 'C:/workspace/manager',
+      deploymentMode: 'personal',
+      ownerExternalUserId: 'ou_owner',
+    })
+    const created = subject.getOrCreateChannelSession({
+      id: 'channel_recycle',
+      channelInstanceId: 'feishu_personal',
+      platform: 'feishu',
+      externalChatId: 'oc_r',
+      externalThreadId: '',
+      externalConversationKey: 'oc_r:',
+      sessionId: 'session-old',
+      agentPresetSnapshot: 'manager',
+      title: '旧对话',
+    })
+    const recycled = subject.recycleChannelSession(created.id, 'session-new', '新对话')
+    assert.equal(recycled?.id, 'channel_recycle')
+    assert.equal(recycled?.sessionId, 'session-new')
+    assert.equal(recycled?.title, '新对话')
+    assert.equal(recycled?.status, 'creating')
   } finally {
     subject.close()
   }

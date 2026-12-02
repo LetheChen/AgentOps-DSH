@@ -2,6 +2,7 @@
 agent_id: smart_approval
 tier: T2
 domain: smart_approval
+delegable: false
 display_name: 智能审批
 description: 审批流转、审批状态查询、审批规则校验
 harness: local_llm

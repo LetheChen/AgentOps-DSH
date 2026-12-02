@@ -17,6 +17,10 @@
       "default": "./lib/types/notify-tools.js",
       "types": "./lib/types/notify-tools.d.ts"
     },
+    "./account-tools": {
+      "default": "./lib/types/account-tools.js",
+      "types": "./lib/types/account-tools.d.ts"
+    },
     "./oa-tools": {
       "default": "./lib/types/oa-tools.js",
       "types": "./lib/types/oa-tools.d.ts"

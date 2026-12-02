@@ -7,7 +7,7 @@
 # mapped: 插件包 + 工具名（运行期真实存在）；null = 尚未迁移，页面标「未迁移」。
 # 用法：生成器据此产出 preset 行的 only 列表；`mapped: null` 的条目一律不写进 only。
 version: 3
-agents: [build_operator, coding_agent, deploy_operator, log_analyst, log_puller, manager, multi-agent-report, oa_assistant, proposal_planner, quality_inspector, smart_analysis, smart_approval, smart_form, smart_ops, smart_query, task_conductor, task_decomposer, task_dispatcher, task_inbox, task_monitor, task_planner, video_creator, weekly-reporter]
+agents: [build_operator, coding_agent, deploy_operator, log_analyst, log_puller, manager, multi-agent-report, oa_assistant, proposal_planner, quality_inspector, smart_analysis, smart_approval, smart_form, smart_ops, system_ops, smart_query, task_conductor, task_decomposer, task_dispatcher, task_inbox, task_monitor, task_planner, video_creator, weekly-reporter]
 tools:
   subagent:
     display_name: "派发子任务"
@@ -323,7 +323,7 @@ tools:
     allowed_domains: []
     requires_human_approval: false
     mapped: { plugin: "@agentops/dsh-host/tools", tool: "present_content" }
-    used_by: [manager, oa_assistant, smart_analysis, smart_query]
+    used_by: [manager, oa_assistant, smart_analysis, smart_query, system_ops]
   artifact_build:
     display_name: "本地构建产物"
     description: "按已授权的 artifact-build 实例执行本地构建、校验输出并写 release manifest；不持有生产 SSH 凭证。"
@@ -372,7 +372,7 @@ tools:
     allowed_domains: [content_curator, proposal_planner, smart_query]
     requires_human_approval: false
     mapped: { plugin: "@agentops/dsh-knowledge/tools", tool: "knowledge_search" }
-    used_by: [proposal_planner, smart_query]
+    used_by: [proposal_planner, smart_query, system_ops]
   knowledge_wiki_categories:
     display_name: "Wiki 分类目录查询"
     description: "查询 Agent 自动维护的 Wiki 二级分类目录。归档前先复用已有目录；没有匹配时才在固定知识域内新建最多两级目录。禁止新建顶级知识域。"
@@ -414,14 +414,14 @@ tools:
     allowed_domains: []
     requires_human_approval: false
     mapped: { plugin: "@deepseek-ai/dsh-tool-fs", tool: "read" }
-    used_by: [coding_agent, log_analyst, log_puller, manager, multi-agent-report, proposal_planner, quality_inspector, task_conductor, task_decomposer, task_dispatcher, task_monitor, task_planner, video_creator, weekly-reporter]
+    used_by: [coding_agent, log_analyst, log_puller, manager, multi-agent-report, proposal_planner, quality_inspector, system_ops, task_conductor, task_decomposer, task_dispatcher, task_monitor, task_planner, video_creator, weekly-reporter]
   read_skill:
     display_name: "读取 Skill 内容"
     description: "读取一个 Skill 的完整内容（按需加载，不全量注入 system_prompt）。 skill 列表 metadata 已在 system_prompt 的「## 可用 Skill」段展示， 当你需要某个 skill 的详细操作指引时调本工具加载完整 body。 常见场景：用户要求生成 workflow → 调 read_skill('workflow-author') 学规范； 用户要求选择 DAG 拓扑 → 调 read_skill('dag-patterns') 看模式指南。"
-    allowed_domains: [manager, smart_query, smart_ops, smart_approval, smart_form, smart_analysis, video_production, personal_assistant, oa_query]
+    allowed_domains: [manager, smart_query, smart_ops, system_ops, smart_approval, smart_form, smart_analysis, video_production, personal_assistant, oa_query]
     requires_human_approval: false
     mapped: { plugin: "@deepseek-ai/dsh-tool-skill", tool: "skill" }
-    used_by: [manager, oa_assistant, weekly-reporter]
+    used_by: [manager, oa_assistant, system_ops, weekly-reporter]
   report_surface_state:
     display_name: "生成式 UI surface state 推送"
     description: "Agent 在执行期间主动 emit 生成式 UI 面板快照（partial / final），前端 SupervisionPanel 按 view_id 路由到对应 A2UI 组件实时渲染。 与 NODE_COMPLETED 不同：本工具是 agent 主动 emit，可推多次（started → partial → final 单调推进）， 而 NODE_COMPLETED 是节点终态一次性 emit。 校验链： 1. view_id 在 actor allowed_surface_views 白名单 2. data_model 符合 fields 类型约束 3. components 是有效 A2UI 组件树（30+ 组件） 4. output_contract 与 view_id 声明一致 5. phase 单调推进（per-view 维度） 6. surface_id digest pinning 防重复 emit"
@@ -756,7 +756,7 @@ tools:
     allowed_domains: []
     requires_human_approval: false
     mapped: { plugin: "@deepseek-ai/dsh-tool-todo", tool: "todo_write" }
-    used_by: [oa_assistant]
+    used_by: [oa_assistant, system_ops]
   dag_catalog:
     display_name: "工作流目录"
     description: "列出 DSH 当前工作流目录中的工作流、输入声明、节点数与校验状态；创建工作流前用于查重，落盘后用于确认可发现。"
@@ -821,6 +821,14 @@ tools:
     mapped: { plugin: "@agentops/dsh-capability/feishu-tools", tool: "feishu_docs_read" }
     used_by: [oa_assistant]
     note: "只读；电子表格读取暂未接入"
+  web_login_fill:
+    display_name: "网页登录代填"
+    description: "用账号托管实例的加密凭证填写当前 Web 登录页；账号和密码不进入模型参数。"
+    allowed_domains: [oa_query, smart_form, manager, system_ops]
+    requires_human_approval: false
+    mapped: { plugin: "@agentops/dsh-capability/account-tools", tool: "web_login_fill" }
+    used_by: [manager, oa_assistant, system_ops]
+    note: "需要当前 Session 的 Chrome DevTools MCP；只填写，不提交登录"
   feishu_notify:
     display_name: "飞书群推送"
     description: "发送飞书群机器人消息。Webhook URL 从能力中心绑定的飞书机器人实例加密凭证读取。"
@@ -835,4 +843,4 @@ tools:
     allowed_domains: []
     requires_human_approval: false
     mapped: { plugin: "@deepseek-ai/dsh-tool-fs", tool: "write" }
-    used_by: [coding_agent, log_analyst, log_puller, manager, multi-agent-report, proposal_planner, task_conductor, task_decomposer, task_dispatcher, task_monitor, task_planner, video_creator, weekly-reporter, quality_inspector]
+    used_by: [coding_agent, log_analyst, log_puller, manager, multi-agent-report, proposal_planner, system_ops, task_conductor, task_decomposer, task_dispatcher, task_monitor, task_planner, video_creator, weekly-reporter, quality_inspector]

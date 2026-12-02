@@ -8,7 +8,7 @@
 export type InstanceStatus = 'enabled' | 'disabled' | 'error'
 
 /** Runtime protocols a capability can expose. */
-export type CapabilityTransport = 'rest' | 'mcp' | 'cli' | 'webhook' | 'oauth' | 'skill'
+export type CapabilityTransport = 'rest' | 'mcp' | 'cli' | 'webhook' | 'oauth' | 'skill' | 'browser'
 
 /** One form field declared by a capability definition. */
 export interface CapabilityConfigField {
@@ -194,6 +194,7 @@ export interface ChannelSession {
   readonly externalConversationKey: string
   readonly sessionId: string
   readonly agentPresetSnapshot: string
+  readonly title: string | null
   readonly status: ChannelSessionStatus
   readonly lastActiveAt: string
   readonly createdAt: string
@@ -276,6 +277,7 @@ export interface ChannelSessionInput {
   readonly externalConversationKey: string
   readonly sessionId: string
   readonly agentPresetSnapshot: string
+  readonly title?: string
   readonly status?: ChannelSessionStatus
 }
 

@@ -42,6 +42,8 @@ kind: "package-reference"
 | `mode` | 必填 | `launch` 或 `attach`，在本次提供方激活期间固定 |
 | `headless` | `true` | 启动时不显示窗口 |
 | `executablePath` | 上游发现 | 启动使用的 Chromium 可执行文件 |
+| `launchArgs` | 空 | 启动时转发给上游服务器的额外 Chromium 参数 |
+| `screencast` | `false` | 开放上游实验性 `screencast_start` / `screencast_stop` 录屏工具；需要 `ffmpeg` |
 | `endpoint` | attach 时必填 | 已有浏览器调试端点 |
 | `toolCallTimeoutMs` | MCP 客户端默认值 | 单次调用超时，单位为毫秒 |
 

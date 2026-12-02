@@ -72,18 +72,19 @@ export function apply(ctx: Context, config: Config = {
   outboxLeaseMs: 60_000,
 }): void {
   assertConfig(config)
+  const transport = new PlatformReplyTransport()
   const store = ctx.capabilityRuntime.store
   const sessions = new ChannelSessionService(ctx)
   const ingress = new ChannelIngress(ctx, store, sessions)
   const recovered = ingress.recover()
   if (recovered > 0) ctx.logger.info(`agentops-channel-gateway: recovering ${recovered} inbound delivery(s)`)
   const longConnections = new FeishuLongConnectionService(ctx, store, ingress)
-  new ChannelReplyCollector(ctx, store)
+  new ChannelReplyCollector(ctx, store, ctx.capabilityRuntime, transport)
   const worker = new ChannelOutboxWorker(
     ctx,
     store,
     ctx.capabilityRuntime,
-    new PlatformReplyTransport(),
+    transport,
     {
       intervalMs: config.outboxIntervalMs,
       maxAttempts: config.outboxMaxAttempts,

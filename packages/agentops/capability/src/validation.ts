@@ -191,6 +191,24 @@ export function validateInstanceConfig(
     normalized.agent_id = requiredText(config, 'agent_id', '应用 Agent ID')
   }
 
+  if (capability.capabilityId === 'account-host') {
+    const loginUrl = requiredText(config, 'login_url', '登录地址')
+    let parsed: URL
+    try {
+      parsed = new URL(loginUrl)
+    } catch {
+      throw new CapabilityConfigValidationError('登录地址必须是合法 URL')
+    }
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      throw new CapabilityConfigValidationError('登录地址必须使用 http:// 或 https://')
+    }
+    if (parsed.username !== '' || parsed.password !== '') {
+      throw new CapabilityConfigValidationError('登录地址不能包含用户名或密码')
+    }
+    normalized.login_url = parsed.toString()
+    normalized.username = requiredText(config, 'username', '账号')
+  }
+
   if (capability.capabilityId === 'oa') {
     const baseUrl = requiredText(config, 'base_url', 'OA 地址')
     let parsed: URL
@@ -273,13 +291,15 @@ export function validateInstanceConfig(
   // produced precise messages for the fields they own.
   const capabilityOwned = capability.capabilityId === 'database'
     ? new Set(['host', 'port', 'username', 'database', 'schema', 'auth_type'])
-    : capability.capabilityId === 'oa'
-      ? new Set(['base_url', 'username', 'auth', 'login_name', 'member_code', 'member_id'])
-      : capability.capabilityId === 'feishu-docs'
-        ? new Set(['app_id', 'base_url'])
-        : capability.capabilityId === 'feishu-bot' || capability.capabilityId === 'wecom'
-          ? new Set(['webhook_host'])
-          : new Set<string>()
+    : capability.capabilityId === 'account-host'
+      ? new Set(['login_url', 'username'])
+      : capability.capabilityId === 'oa'
+        ? new Set(['base_url', 'username', 'auth', 'login_name', 'member_code', 'member_id'])
+        : capability.capabilityId === 'feishu-docs'
+          ? new Set(['app_id', 'base_url'])
+          : capability.capabilityId === 'feishu-bot' || capability.capabilityId === 'wecom'
+            ? new Set(['webhook_host'])
+            : new Set<string>()
   for (const field of capability.configSchema) {
     if (field.key === 'secret' || capabilityOwned.has(field.key)) continue
     if (!field.required) continue

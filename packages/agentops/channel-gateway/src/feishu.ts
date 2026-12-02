@@ -8,6 +8,8 @@ import { createCipheriv, createDecipheriv, createHash, timingSafeEqual } from 'n
 
 import {
   feishuConversationKey,
+  feishuTextReply,
+  feishuMarkdownReply,
   normalizeFeishuMessage,
   readFeishuChallenge,
   type FeishuChallenge,
@@ -179,6 +181,11 @@ export function feishuInbound(payload: unknown, channelInstanceId: string): Chan
 }
 
 /** Cached tenant token and expiry for one Feishu app. */
+interface FeishuReplyPayload {
+  readonly msg_type: string
+  readonly content: string
+}
+
 export class FeishuApiClient {
   readonly #fetch: typeof fetch
   readonly #now: () => number
@@ -227,23 +234,87 @@ export class FeishuApiClient {
     text: string,
   ): Promise<void> {
     const token = await this.#token(credentials, credentialGeneration)
+    const send = async (payload: FeishuReplyPayload): Promise<{ ok: boolean; status: number; body: Record<string, unknown> }> => {
+      const response = await this.#fetch(
+        `${credentials.baseUrl}/open-apis/im/v1/messages/${encodeURIComponent(messageId)}/reply`,
+        {
+          method: 'POST',
+          headers: {
+            authorization: `Bearer ${token}`,
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify(payload),
+        },
+      )
+      const body = object(await response.json(), 'Feishu send response')
+      return { ok: response.ok && body.code === 0, status: response.status, body }
+    }
+    const rich = await send(feishuMarkdownReply(text))
+    if (rich.ok) return
+    const fallback = await send(feishuTextReply(text))
+    if (fallback.ok) return
+    throw new FeishuApiError(`Feishu send failed: ${scalar(fallback.body.code, fallback.status)} ${String(fallback.body.msg)}`, fallback.status)
+  }
+
+  /**
+   * Reply with one interactive Markdown card and return its platform message id.
+   * @param credentials - app identity and API origin.
+   * @param credentialGeneration - credential revision used for token caching.
+   * @param messageId - inbound message id to reply to.
+   * @param markdown - Markdown source rendered by the card.
+   * @returns the sent message id used for later card updates.
+   */
+  async replyCard(
+    credentials: FeishuAppCredentials,
+    credentialGeneration: string,
+    messageId: string,
+    markdown: string,
+  ): Promise<string> {
+    const token = await this.#token(credentials, credentialGeneration)
     const response = await this.#fetch(
       `${credentials.baseUrl}/open-apis/im/v1/messages/${encodeURIComponent(messageId)}/reply`,
       {
         method: 'POST',
-        headers: {
-          authorization: `Bearer ${token}`,
-          'content-type': 'application/json',
-        },
-        body: JSON.stringify({
-          msg_type: 'text',
-          content: JSON.stringify({ text }),
-        }),
+        headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+        body: JSON.stringify(feishuMarkdownReply(markdown)),
       },
     )
-    const body = object(await response.json(), 'Feishu send response')
+    const body = object(await response.json(), 'Feishu card reply response')
     if (!response.ok || body.code !== 0) {
-      throw new FeishuApiError(`Feishu send failed: ${scalar(body.code, response.status)} ${string(body.msg) || string(body.message)}`, response.status)
+      throw new FeishuApiError(`Feishu send failed: ${scalar(body.code, response.status)} ${string(body.msg)}`, response.status)
+    }
+    const data = body.data === undefined ? undefined : object(body.data, 'Feishu card reply data')
+    const sent = data === undefined ? '' : string(data.message_id)
+    if (sent === '') throw new FeishuApiError('Feishu card reply response has no message id', response.status)
+    return sent
+  }
+
+  /**
+   * Replace the content of one interactive card message.
+   * @param credentials - app identity and API origin.
+   * @param credentialGeneration - credential revision used for token caching.
+   * @param messageId - card message id returned by replyCard.
+   * @param markdown - new Markdown source.
+   * @returns completion after Feishu accepts the update.
+   */
+  async updateCard(
+    credentials: FeishuAppCredentials,
+    credentialGeneration: string,
+    messageId: string,
+    markdown: string,
+  ): Promise<void> {
+    const token = await this.#token(credentials, credentialGeneration)
+    const response = await this.#fetch(
+      `${credentials.baseUrl}/open-apis/im/v1/messages/${encodeURIComponent(messageId)}`,
+      {
+        method: 'PATCH',
+        headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+        body: JSON.stringify({ content: feishuMarkdownReply(markdown).content }),
+      },
+    )
+    const body = object(await response.json(), 'Feishu card update response')
+    if (!response.ok || body.code !== 0) {
+      throw new FeishuApiError(`Feishu update failed: ${scalar(body.code, response.status)} ${string(body.msg)}`, response.status)
     }
   }
 }

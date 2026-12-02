@@ -99,10 +99,33 @@ export class ChannelSessionService extends Service {
     return operation
   }
 
+  /**
+   * Keep one live Session native title in sync with the channel conversation title.
+   * @param agent - live Agent whose Session owns the title.
+   * @param title - desired display title.
+   */
+  #syncTitle(agent: Agent, title: string): void {
+    const current = this.ctx.sessionTitle.get(agent.session)?.title
+    if (current !== title) this.ctx.sessionTitle.rename(agent.session, title)
+  }
+
+  /**
+   * Whether the Workspace archive owns this Session.
+   * @param sessionId - Session bound to the external conversation.
+   * @returns true when the Session is archived.
+   */
+  isArchived(sessionId: string): boolean {
+    return this.ctx.workspaceRegistry.archivedSessionIds.includes(SessionId(sessionId))
+  }
+
+
   async #ensureOnce(input: ChannelSessionEnsureInput): Promise<Agent> {
     const sessionId = SessionId(input.channel.sessionId)
     const live = this.ctx.agents.get(sessionId)
-    if (live !== undefined) return live
+    if (live !== undefined) {
+      this.#syncTitle(live, input.title)
+      return live
+    }
 
     this.ctx.permissionPresets.resolve(input.permissionPreset)
     const preset = await this.ctx.agentPresets.resolve(input.channel.agentPresetSnapshot)
@@ -116,6 +139,7 @@ export class ChannelSessionService extends Service {
         },
       })
       this.#handles.set(String(handle.agent.id), handle)
+      this.#syncTitle(handle.agent, input.title)
       return handle.agent
     }
 

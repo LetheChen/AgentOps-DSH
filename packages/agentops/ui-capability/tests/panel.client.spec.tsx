@@ -284,6 +284,18 @@ describe('capability panel', () => {
       config: { app_id: 'cli_test', transport: 'websocket' },
       accessPolicy: {},
     }
+    const channelSession = {
+      id: 'channel_session_test',
+      channelInstanceId: 'feishu_pudding',
+      platform: 'feishu',
+      externalChatId: 'oc_test',
+      externalThreadId: '',
+      sessionId: 'channel-960053b3-86af-4059-9e34-de2d45e3f70c',
+      title: '部署提醒',
+      agentPresetSnapshot: 'manager',
+      status: 'ready',
+      lastActiveAt: '2026-11-29T00:00:00.000Z',
+    }
     const botBinding = {
       channelInstanceId: 'feishu_pudding',
       agentPreset: 'manager',
@@ -302,7 +314,7 @@ describe('capability panel', () => {
       if (body.endpoint.endsWith('/integrations')) return reply({ integrations: [feishuInstance] })
       if (body.endpoint.endsWith('/tools')) return reply({ tools: [] })
       if (body.endpoint.endsWith('/bot-bindings')) return reply({ bindings: [botBinding] })
-      if (body.endpoint.endsWith('/channel-sessions')) return reply({ sessions: [] })
+      if (body.endpoint.endsWith('/channel-sessions')) return reply({ sessions: [channelSession] })
       if (body.endpoint.endsWith('/bindings')) return reply({ bindings: [] })
       return reply({})
     }))
@@ -312,6 +324,7 @@ describe('capability panel', () => {
     const select = await screen.findByRole('combobox', { name: 'Preset Agent' })
     await waitFor(() => { expect((select as HTMLSelectElement).value).toBe('manager') })
     expect(screen.getByRole('option', { name: 'manager' })).toBeTruthy()
+    expect(screen.getByText('部署提醒')).toBeTruthy()
   })
   it('opens an edit dialog with an empty secret and preserves it when left blank', async () => {
     const { bodies, calls } = install()
@@ -338,5 +351,60 @@ describe('table policy helpers', () => {
     expect(policyTables('{"allowed_tables":["users"]}')).toEqual(['users'])
     expect(JSON.parse(policyWithTables('{}', 'audit_example', ['users'])))
       .toEqual({ allowed_tables: { audit_example: ['users'] } })
+  })
+})
+
+describe('account-host capability form', () => {
+  it('shows only login URL, account, and encrypted password for account hosting', async () => {
+    const accountDefinition = {
+      capabilityId: 'account-host',
+      name: '账号托管',
+      category: 'business',
+      provider: 'web',
+      description: '网页登录账号托管',
+      transports: ['browser'],
+      configSchema: [
+        { key: 'login_url', type: 'string' as const, label: '登录地址', required: true },
+        { key: 'username', type: 'string' as const, label: '账号', required: true },
+        { key: 'secret', type: 'string' as const, label: '密码', required: false },
+      ],
+      riskLevel: 'high' as const,
+      authorizationCapabilityId: 'account-host',
+      supportsInstances: true,
+      credentialRequired: true,
+    }
+    const bodies: Envelope[] = []
+    vi.stubGlobal('fetch', vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      const body = envelopeOf(init)
+      bodies.push(body)
+      if (body.endpoint.endsWith('/catalog')) return reply({ capabilities: [accountDefinition], integrations: [] })
+      if (body.endpoint.endsWith('/integrations')) return reply({ integrations: [] })
+      if (body.endpoint.endsWith('/tools')) return reply({ tools: [] })
+      if (body.endpoint.endsWith('/bindings')) return reply({ bindings: [] })
+      return reply({})
+    }))
+    render(<CapabilityPanel />)
+    await screen.findAllByText('账号托管')
+    fireEvent.click(screen.getAllByRole('button', { name: '新增实例' })[0]!)
+    const dialog = await screen.findByRole('dialog')
+    expect(screen.getByText('登录信息')).toBeTruthy()
+    expect(screen.getByLabelText(/登录地址/)).toBeTruthy()
+    expect(screen.getByLabelText(/账号/)).toBeTruthy()
+    expect(screen.getByLabelText(/密码/)).toBeTruthy()
+    expect(dialog.textContent).toContain('验证码、扫码或二次验证由 Agent 在登录时向你询问')
+
+    fireEvent.change(screen.getByLabelText(/登录地址/), { target: { value: 'https://oa.example.com/login' } })
+    fireEvent.change(screen.getByLabelText(/账号/), { target: { value: 'zhangsan' } })
+    fireEvent.change(screen.getByLabelText(/密码/), { target: { value: 'web-password' } })
+    fireEvent.change(screen.getByLabelText('名称'), { target: { value: 'OA web login' } })
+    fireEvent.click(screen.getByRole('button', { name: '创建实例' }))
+    await waitFor(() => {
+      expect(bodies.some(body => body.endpoint.endsWith('/integrations') && body.method === 'POST')).toBe(true)
+    })
+    const sent = bodies.find(body => body.endpoint.endsWith('/integrations') && body.method === 'POST')
+    if (sent === undefined) throw new Error('POST request missing')
+    expect(sent.body?.config).toEqual({ login_url: 'https://oa.example.com/login', username: 'zhangsan' })
+    expect(sent.body?.secret).toBe('web-password')
+    expect(JSON.stringify(sent.body?.config).includes('web-password')).toBe(false)
   })
 })

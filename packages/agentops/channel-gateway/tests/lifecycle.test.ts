@@ -16,6 +16,7 @@ function channel(status: ChannelSession['status']): ChannelSession {
     externalConversationKey: '["oc_a",""]',
     sessionId: 'session-a',
     agentPresetSnapshot: 'manager',
+    title: null,
     status,
     lastActiveAt: '2026-11-29T00:00:00.000Z',
     createdAt: '2026-11-29T00:00:00.000Z',
@@ -42,8 +43,8 @@ void test('reuses a live Agent without resuming it', async () => {
   } as never)
   ctx.provide('agentPresets', { resolve: async () => ({ id: 'manager' }), mount: async () => undefined } as never)
   ctx.provide('permissionPresets', { resolve: () => ({}), set() {} } as never)
-  ctx.provide('sessionTitle', { rename() {} } as never)
-  ctx.provide('workspaceRegistry', {} as never)
+  ctx.provide('sessionTitle', { rename() {}, get: () => undefined } as never)
+  ctx.provide('workspaceRegistry', { archivedSessionIds: [], unarchiveSession: async () => undefined } as never)
   try {
     const service = new ChannelSessionService(ctx)
     assert.equal(await service.ensure(input), live)
@@ -73,8 +74,8 @@ void test('resumes a cold ready Session, mounts its preset, and owns the handle'
     mount: async (_agentCtx: object, id: string) => { mounted = id },
   } as never)
   ctx.provide('permissionPresets', { resolve: () => ({}), set() {} } as never)
-  ctx.provide('sessionTitle', { rename() {} } as never)
-  ctx.provide('workspaceRegistry', {} as never)
+  ctx.provide('sessionTitle', { rename() {}, get: () => undefined } as never)
+  ctx.provide('workspaceRegistry', { archivedSessionIds: [], unarchiveSession: async () => undefined } as never)
   try {
     const service = new ChannelSessionService(ctx)
     assert.equal(await service.ensure({ ...input, channel: channel('ready') }), agent)
@@ -114,6 +115,8 @@ void test('creates, mounts, attaches, titles, and permissions a new Session', as
   } as never)
   ctx.provide('sessionTitle', { rename: (_session: object, title: string) => { titles.push(title) } } as never)
   ctx.provide('workspaceRegistry', {
+    archivedSessionIds: [],
+    unarchiveSession: async () => undefined,
     create: async () => ({
       path: 'C:/workspace/manager',
       attachSession: async (id: string) => { attached.push(id) },
@@ -130,5 +133,17 @@ void test('creates, mounts, attaches, titles, and permissions a new Session', as
     assert.equal(disposed, 1)
   } finally {
     await ctx.fiber.dispose()
+  }
+})
+
+void test('reports whether the Workspace archive owns a Session', () => {
+  const ctx = new Context()
+  ctx.provide('workspaceRegistry', { archivedSessionIds: ['session-a'] } as never)
+  try {
+    const service = new ChannelSessionService(ctx)
+    assert.equal(service.isArchived('session-a'), true)
+    assert.equal(service.isArchived('session-b'), false)
+  } finally {
+    void ctx.fiber.dispose()
   }
 })

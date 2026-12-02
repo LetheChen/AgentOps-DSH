@@ -3,6 +3,7 @@ import test from 'node:test'
 
 import {
   feishuConversationKey,
+  feishuMarkdownReply,
   feishuPostReply,
   feishuTextReply,
   normalizeFeishuMessage,
@@ -63,6 +64,12 @@ void test('builds text and post reply payloads', () => {
   assert.equal(jsonObject(text.content).text, 'hello')
   const post = feishuPostReply('body', 'Title')
   assert.equal(post.msg_type, 'post')
+  const markdown = feishuMarkdownReply('**bold**')
+  assert.equal(markdown.msg_type, 'interactive')
+  const card = JSON.parse(markdown.content) as { schema: string; body: { elements: { tag: string; content: string }[] } }
+  assert.equal(card.schema, '2.0')
+  assert.equal(card.body.elements[0]?.tag, 'markdown')
+  assert.equal(card.body.elements[0]?.content, '**bold**')
   const postContent = jsonObject(post.content).post as Record<string, unknown>
   const localized = postContent.zh_cn as Record<string, unknown>
   assert.equal(localized.title, 'Title')

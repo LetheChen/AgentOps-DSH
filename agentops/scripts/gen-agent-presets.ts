@@ -29,6 +29,7 @@ import { TOOL_NAMES as DAG_TOOLS } from '@agentops/dsh-dag/tools'
 import { TOOL_NAMES as CAPABILITY_NOTIFY_TOOLS } from '@agentops/dsh-capability/tools'
 import { TOOL_NAMES as OA_TOOLS } from '@agentops/dsh-capability/oa-tools'
 import { TOOL_NAMES as FEISHU_DOCS_TOOLS } from '@agentops/dsh-capability/feishu-tools'
+import { TOOL_NAMES as ACCOUNT_TOOLS } from '@agentops/dsh-capability/account-tools'
 
 /** 已知插件 → 运行期会注册的工具名（直接从包导出，单一来源）。 */
 export const KNOWN_TOOLS: Readonly<Record<string, readonly string[]>> = {
@@ -43,6 +44,7 @@ export const KNOWN_TOOLS: Readonly<Record<string, readonly string[]>> = {
   '@agentops/dsh-capability/tools': CAPABILITY_NOTIFY_TOOLS,
   '@agentops/dsh-capability/oa-tools': OA_TOOLS,
   '@agentops/dsh-capability/feishu-tools': FEISHU_DOCS_TOOLS,
+  '@agentops/dsh-capability/account-tools': ACCOUNT_TOOLS,
 }
 
 /** DSH 外部插件 → 运行期会注册的工具名。外部插件不导出 `TOOL_NAMES`，在此维护显式契约。 */
@@ -80,6 +82,8 @@ export interface AgentYaml {
   permissions?: { allowed_tools?: string[]; denied_tools?: string[] }
   /** Internal preset hidden from user-facing pickers; manager defaults visible. */
   hidden?: boolean
+  /** False 表示该 Agent 需要持续交互，不进入 manager 的 subagent 委派目录；缺省 true。 */
+  delegable?: boolean
   knowledge_bases?: string[]
   timeout_seconds?: number
   max_concurrent_runs?: number
@@ -131,6 +135,9 @@ function renderPluginConfig(
     return { agentPreset: agentPresetId, only: tools }
   }
   if (plugin === '@agentops/dsh-capability/feishu-tools') {
+    return { agentPreset: agentPresetId, only: tools }
+  }
+  if (plugin === '@agentops/dsh-capability/account-tools') {
     return { agentPreset: agentPresetId, only: tools }
   }
   if (plugin === '@agentops/dsh-knowledge/tools') {
@@ -383,7 +390,9 @@ function main(): void {
   // id differs from the dispatcher's is delegable. Adding a business Agent
   // therefore never edits the dispatcher definition.
   const dispatcherId = 'manager'
-  const delegablePresets = agents.map(agent => agent.agent_id).filter(id => id !== dispatcherId)
+  const delegablePresets = agents
+    .filter(agent => agent.agent_id !== dispatcherId && agent.delegable !== false)
+    .map(agent => agent.agent_id)
 
   const presets = agents.map(agent => buildPreset(agent, toolMap, kbMap, {
     workflowDir: { __js: "dshHomePath('agentops', 'workflows')" } as string,

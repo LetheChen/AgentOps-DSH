@@ -119,6 +119,7 @@ interface ChannelSessionRow extends Record<string, SQLOutputValue> {
   external_conversation_key: string
   session_id: string
   agent_preset_snapshot: string
+  title: string | null
   status: string
   last_active_at: string
   created_at: string
@@ -307,6 +308,7 @@ function channelSession(row: ChannelSessionRow): ChannelSession {
     externalConversationKey: row.external_conversation_key,
     sessionId: row.session_id,
     agentPresetSnapshot: row.agent_preset_snapshot,
+    title: row.title ?? null,
     status: channelSessionStatus(row.status),
     lastActiveAt: row.last_active_at,
     createdAt: row.created_at,
@@ -880,6 +882,9 @@ export class CapabilityStore {
     if (existing !== null) {
       const at = now()
       this.#db.prepare('UPDATE channel_sessions SET last_active_at = ?, updated_at = ? WHERE id = ?').run(at, at, existing.id)
+      if (existing.title === null && input.title !== undefined && input.title !== '') {
+        this.#db.prepare('UPDATE channel_sessions SET title = ?, updated_at = ? WHERE id = ?').run(input.title, at, existing.id)
+      }
       return this.getChannelSessionByConversation(input.channelInstanceId, conversationKey) ?? existing
     }
     const id = input.id?.trim() || `channel_session_${randomUUID().replaceAll('-', '')}`
@@ -888,11 +893,11 @@ export class CapabilityStore {
     let inserted = false
     this.#transaction(() => {
       const result = this.#db.prepare(
-        'INSERT OR IGNORE INTO channel_sessions(id, channel_instance_id, platform, external_chat_id, external_thread_id, external_conversation_key, session_id, agent_preset_snapshot, status, last_active_at, created_at, updated_at) ' +
-        'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        'INSERT OR IGNORE INTO channel_sessions(id, channel_instance_id, platform, external_chat_id, external_thread_id, external_conversation_key, session_id, agent_preset_snapshot, title, status, last_active_at, created_at, updated_at) ' +
+        'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
       ).run(
         id, input.channelInstanceId, input.platform, input.externalChatId, input.externalThreadId,
-        conversationKey, input.sessionId, input.agentPresetSnapshot, status, at, at, at,
+        conversationKey, input.sessionId, input.agentPresetSnapshot, input.title ?? null, status, at, at, at,
       )
       inserted = result.changes > 0
       if (inserted) {
@@ -955,6 +960,39 @@ export class CapabilityStore {
     const at = now()
     this.#db.prepare('UPDATE channel_sessions SET status = ?, last_active_at = ?, updated_at = ? WHERE id = ?')
       .run(status, at, at, id)
+    const row = this.#db.prepare('SELECT * FROM channel_sessions WHERE id = ?').get(id) as ChannelSessionRow | undefined
+    return row === undefined ? null : channelSession(row)
+  }
+
+  /**
+   * Rebind one external conversation to a fresh DSH Session.
+   *
+   * The row keeps its identity and conversation key while the DSH Session id,
+   * title and lifecycle state restart. Archiving a conversation therefore
+   * closes it instead of resuming the archived Session on the next message.
+   * @param id - channel session row id.
+   * @param sessionId - new DSH Session id.
+   * @param title - display title for the new conversation, or null before its first message.
+   * @param actor - authenticated owner id used in audit.
+   * @returns the updated row, or null when absent.
+   */
+  recycleChannelSession(id: string, sessionId: string, title: string | null, actor: string = 'owner'): ChannelSession | null {
+    if (sessionId.trim() === '') {
+      throw new CapabilityStoreError('CAPABILITY_CONFIG_INVALID', 'session id is required')
+    }
+    const at = now()
+    let updated = false
+    this.#transaction(() => {
+      const result = this.#db.prepare(
+        'UPDATE channel_sessions SET session_id = ?, title = ?, status = ?, last_active_at = ?, updated_at = ? WHERE id = ?',
+      ).run(sessionId, title, 'creating', at, at, id)
+      updated = result.changes > 0
+      if (updated) {
+        this.#appendAudit(actor, 'channel.session.recycle', id, 'ok', { session_id: sessionId })
+        this.#appendOutbox('channel.session.recycled', { id, session_id: sessionId })
+      }
+    })
+    if (!updated) return null
     const row = this.#db.prepare('SELECT * FROM channel_sessions WHERE id = ?').get(id) as ChannelSessionRow | undefined
     return row === undefined ? null : channelSession(row)
   }

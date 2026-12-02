@@ -5524,7 +5524,7 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'ChannelSession',
-    declaration: 'export interface ChannelSession {\n    readonly id: string;\n    readonly channelInstanceId: string;\n    readonly platform: ChannelPlatform;\n    readonly externalChatId: string;\n    readonly externalThreadId: string;\n    readonly externalConversationKey: string;\n    readonly sessionId: string;\n    readonly agentPresetSnapshot: string;\n    readonly status: ChannelSessionStatus;\n    readonly lastActiveAt: string;\n    readonly createdAt: string;\n    readonly updatedAt: string;\n}',
+    declaration: 'export interface ChannelSession {\n    readonly id: string;\n    readonly channelInstanceId: string;\n    readonly platform: ChannelPlatform;\n    readonly externalChatId: string;\n    readonly externalThreadId: string;\n    readonly externalConversationKey: string;\n    readonly sessionId: string;\n    readonly agentPresetSnapshot: string;\n    readonly title: string | null;\n    readonly status: ChannelSessionStatus;\n    readonly lastActiveAt: string;\n    readonly createdAt: string;\n    readonly updatedAt: string;\n}',
   },
   {
     name: 'ChannelSessionEnsureInput',

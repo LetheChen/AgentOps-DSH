@@ -13,6 +13,7 @@ const channel: ChannelSession = {
   externalConversationKey: '["oc_a","omt_a"]',
   sessionId: 'session-a',
   agentPresetSnapshot: 'manager',
+  title: null,
   status: 'ready',
   lastActiveAt: '2026-11-29T00:00:00.000Z',
   createdAt: '2026-11-29T00:00:00.000Z',

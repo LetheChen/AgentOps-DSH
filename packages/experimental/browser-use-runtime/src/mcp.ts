@@ -38,19 +38,25 @@ export interface BrowserMcpAttachConfig {
 /** Fixed launch or attachment choice for one MCP browser provider. */
 export type BrowserMcpConfig = BrowserMcpLaunchConfig | BrowserMcpAttachConfig
 
+/** Schema for a launched browser provider. */
+export const BrowserMcpLaunchConfigSchema: Schema<Omit<BrowserMcpLaunchConfig, 'headless'> & { headless?: boolean }, BrowserMcpLaunchConfig> = Schema.object({
+  mode: Schema.const('launch').required(),
+  headless: Schema.boolean().default(true),
+  executablePath: Schema.string().pattern(/\S/u),
+  toolCallTimeoutMs: Schema.number().min(1),
+})
+
+/** Schema for a browser provider attached to an existing debugging endpoint. */
+export const BrowserMcpAttachConfigSchema: Schema<BrowserMcpAttachConfig, BrowserMcpAttachConfig> = Schema.object({
+  mode: Schema.const('attach').required(),
+  endpoint: Schema.string().pattern(/^https?:\/\/[^\s/]+|^wss?:\/\/[^\s/]+/u).required(),
+  toolCallTimeoutMs: Schema.number().min(1),
+})
+
 /** Validate the browser mode before the provider reserves browser use. */
 export const BrowserMcpConfig: Schema<BrowserMcpAttachConfig | (Omit<BrowserMcpLaunchConfig, 'headless'> & { headless?: boolean }), BrowserMcpConfig> = Schema.union([
-  Schema.object({
-    mode: Schema.const('launch').required(),
-    headless: Schema.boolean().default(true),
-    executablePath: Schema.string().pattern(/\S/u),
-    toolCallTimeoutMs: Schema.number().min(1),
-  }),
-  Schema.object({
-    mode: Schema.const('attach').required(),
-    endpoint: Schema.string().pattern(/^https?:\/\/[^\s/]+|^wss?:\/\/[^\s/]+/u).required(),
-    toolCallTimeoutMs: Schema.number().min(1),
-  }),
+  BrowserMcpLaunchConfigSchema,
+  BrowserMcpAttachConfigSchema,
 ])
 
 /**

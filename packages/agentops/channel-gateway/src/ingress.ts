@@ -24,6 +24,8 @@ export interface ChannelIngressMessage extends ChannelInboundInput {
 
 /** Result of one ingress admission. */
 export interface ChannelSessionSubmitter {
+  /** Whether the Workspace archive owns this Session. */
+  isArchived(sessionId: string): boolean
   ensure(input: ChannelSessionEnsureInput): Promise<Agent>
 }
 
@@ -81,6 +83,20 @@ export function botDeploymentDenial(
   }
   return binding.allowedChatIds.includes(externalChatId) ? null : 'chat is not in the trusted group allowlist'
 }
+/** Maximum characters kept in a channel session title. */
+const CHANNEL_SESSION_TITLE_MAX_LENGTH = 40
+
+/**
+ * Build a display title for a channel session from the first user message.
+ * @param text - normalized user-visible message text.
+ * @returns the trimmed, truncated title, or undefined when the text is empty.
+ */
+export function channelSessionTitle(text: string): string | undefined {
+  const trimmed = text.trim()
+  if (trimmed.length === 0) return undefined
+  return trimmed.length > CHANNEL_SESSION_TITLE_MAX_LENGTH ? trimmed.slice(0, CHANNEL_SESSION_TITLE_MAX_LENGTH) : trimmed
+}
+
 
 /** Host-owned channel ingress and submission tracker. */
 export class ChannelIngress {
@@ -116,7 +132,8 @@ export class ChannelIngress {
     const inbound = this.#store.recordChannelInbound(message)
     if (inbound.duplicate) return { status: 'duplicate', reason: 'platform delivery was already recorded' }
 
-    const channel = this.#store.getOrCreateChannelSession({
+    const title = channelSessionTitle(message.text)
+    let channel = this.#store.getOrCreateChannelSession({
       channelInstanceId: message.channelInstanceId,
       platform: message.platform,
       externalChatId: message.externalChatId,
@@ -124,8 +141,21 @@ export class ChannelIngress {
       externalConversationKey: message.conversationKey,
       sessionId: `channel-${randomUUID()}`,
       agentPresetSnapshot: binding.agentPreset,
+      ...(title === undefined ? {} : { title }),
     })
+    if (this.#sessions.isArchived(channel.sessionId)) {
+      channel = this.#store.recycleChannelSession(channel.id, 'channel-' + randomUUID(), title ?? null) ?? channel
+    }
     this.#store.setChannelInboundStatus(inbound.row.id, 'processing')
+    this.#store.enqueueChannelOutbox({
+      inboundId: inbound.row.id,
+      sessionId: channel.sessionId,
+      turn: 1,
+      replyKey: 'ack:' + inbound.row.id,
+      platformMessageId: inbound.row.platformMessageId,
+      replyKind: 'ack',
+      payload: { text: '已收到，正在处理…' },
+    })
     this.#start({
       message,
       inboundId: inbound.row.id,
@@ -164,7 +194,8 @@ export class ChannelIngress {
         this.#store.setChannelInboundStatus(inbound.id, 'failed')
         continue
       }
-      const channel = this.#store.getOrCreateChannelSession({
+      const title = channelSessionTitle(message.text)
+      let channel = this.#store.getOrCreateChannelSession({
         channelInstanceId: inbound.channelInstanceId,
         platform: message.platform,
         externalChatId: inbound.externalChatId,
@@ -172,8 +203,21 @@ export class ChannelIngress {
         externalConversationKey: message.conversationKey,
         sessionId: `channel-${randomUUID()}`,
         agentPresetSnapshot: binding.agentPreset,
+        ...(title === undefined ? {} : { title }),
       })
+      if (this.#sessions.isArchived(channel.sessionId)) {
+        channel = this.#store.recycleChannelSession(channel.id, 'channel-' + randomUUID(), title ?? null) ?? channel
+      }
       this.#store.setChannelInboundStatus(inbound.id, 'processing')
+      this.#store.enqueueChannelOutbox({
+        inboundId: inbound.id,
+        sessionId: channel.sessionId,
+        turn: 1,
+        replyKey: 'ack:' + inbound.id,
+        platformMessageId: inbound.platformMessageId,
+        replyKind: 'ack',
+        payload: { text: '已收到，正在处理…' },
+      })
       this.#start({
         message,
         inboundId: inbound.id,
@@ -200,7 +244,7 @@ export class ChannelIngress {
       const agent = await this.#sessions.ensure({
         channel: input.channel,
         workspacePath: input.workspacePath,
-        title: `飞书/企微 · ${input.agentPreset} · ${input.message.externalChatId}`,
+        title: input.channel.title ?? `飞书/企微 · ${input.agentPreset} · ${input.message.externalChatId}`,
         permissionPreset: input.permissionPreset,
       })
       this.#controller.signal.throwIfAborted()

@@ -107,6 +107,7 @@ interface ChannelSessionView {
   readonly externalChatId: string
   readonly externalThreadId: string
   readonly sessionId: string
+  readonly title: string | null
   readonly agentPresetSnapshot: string
   readonly status: 'creating' | 'ready' | 'archived' | 'error'
   readonly lastActiveAt: string
@@ -1102,8 +1103,10 @@ export function CapabilityPanel({ readPresets }: { readonly readPresets?: Capabi
               <section className="ao-capability-form-section">
                 <div className="ao-capability-form-head">
                   <div>
-                    <strong>连接配置</strong>
-                    <span>非敏感配置会明文保存；凭证在下方单独加密。</span>
+                    <strong>{draft.capabilityId === 'account-host' ? '登录信息' : '连接配置'}</strong>
+                    <span>{draft.capabilityId === 'account-host'
+                      ? '只保存登录地址、账号和加密密码；验证码、扫码或二次验证由 Agent 在登录时向你询问。'
+                      : '非敏感配置会明文保存；凭证在下方单独加密。'}</span>
                   </div>
                   <button type="button" className="ao-capability-mode" onClick={toggleConfigMode}>
                     {draft.configMode === 'fields' ? t('instance.config.advanced') : t('instance.config.fields')}
@@ -1246,7 +1249,7 @@ export function CapabilityPanel({ readPresets }: { readonly readPresets?: Capabi
                 <section className="ao-capability-form-section">
                   <div className="ao-capability-form-head">
                     <div>
-                      <strong>加密凭证</strong>
+                      <strong>{draft.capabilityId === 'account-host' ? '加密密码' : '加密凭证'}</strong>
                       <span>保存后写入 AgentOps 加密凭证库；编辑时留空表示不修改现有凭证。</span>
                     </div>
                   </div>
@@ -1257,7 +1260,9 @@ export function CapabilityPanel({ readPresets }: { readonly readPresets?: Capabi
                     const isWebhook = draft.capabilityId === 'wecom' || draft.capabilityId === 'feishu-bot'
                     return (
                       <label className="ao-capability-field">
-                        <span className="ao-capability-field-label">{draft.instanceId === undefined ? t('instance.secret') : '替换凭证（可选）'}</span>
+                        <span className="ao-capability-field-label">{draft.instanceId === undefined
+                          ? (draft.capabilityId === 'account-host' ? '密码' : t('instance.secret'))
+                          : (draft.capabilityId === 'account-host' ? '替换密码（可选）' : '替换凭证（可选）')}</span>
                         <input
                           type="password"
                           value={draft.secret}
@@ -1496,7 +1501,7 @@ function BotBindingPanel({ api, instances, presets, t, onError, onNotice }: {
                   <tr key={item.id}>
                     <td className="ao-capability-mono">{item.channelInstanceId}</td>
                     <td className="ao-capability-mono">{item.externalChatId}{item.externalThreadId === '' ? '' : ` / ${item.externalThreadId}`}</td>
-                    <td className="ao-capability-mono">{item.sessionId}</td>
+                    <td className="ao-capability-mono">{item.title ?? item.sessionId}</td>
                     <td>{item.agentPresetSnapshot}</td>
                     <td><CapabilityPill tone={item.status === 'ready' ? 'ok' : item.status === 'error' ? 'err' : 'muted'}>{channelStatusLabel(item.status)}</CapabilityPill></td>
                   </tr>

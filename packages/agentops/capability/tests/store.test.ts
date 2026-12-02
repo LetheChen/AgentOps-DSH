@@ -21,7 +21,7 @@ void test('seeds the built-in capability definitions', () => {
   const subject = store()
   try {
     const rows = subject.listCapabilities()
-    assert.equal(rows.length, 13)
+    assert.equal(rows.length, 14)
     assert.deepEqual(new Set(rows.map(row => row.capabilityId)), new Set(BUILTIN_CAPABILITIES.map(row => row.capabilityId)))
   } finally {
     subject.close()

@@ -1,0 +1,16 @@
+# Bilingual-pair consistency record for guide.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/upgrade-guide/v0.2.1-rc.3/capability-channel-session-title/guide.md
+/:
+  en: 999ca9d942c1ecdb
+  zh: df9b843de21e2779
+/agentops-capability-database-v3-channel-session-titles:
+  en: 4857d6566018cdd8
+  zh: a7356ec3e7107071
+/agentops-capability-database-v3-channel-session-titles/change:
+  en: ed88d334ec5962e1
+  zh: 75e6e64bc934d0a9
+/agentops-capability-database-v3-channel-session-titles/migration:
+  en: 719a7528e846af0a
+  zh: db51003ec483e725

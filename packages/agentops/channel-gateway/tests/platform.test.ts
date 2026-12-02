@@ -174,7 +174,36 @@ void test('Feishu replies to the source message with the normalized text', async
   const parsed: unknown = JSON.parse(body)
   assert.equal(typeof parsed, 'object')
   assert.ok(parsed !== null)
-  assert.equal((parsed as { content: string }).content, JSON.stringify({ text: 'hello' }))
+  const sent = parsed as { msg_type: string; content: string }
+  assert.equal(sent.msg_type, 'interactive')
+  const card = JSON.parse(sent.content) as { schema: string; body: { elements: { tag: string; content: string }[] } }
+  assert.equal(card.schema, '2.0')
+  assert.equal(card.body.elements[0]?.tag, 'markdown')
+  assert.equal(card.body.elements[0]?.content, 'hello')
+})
+
+void test('falls back to a plain text reply when the Markdown card is rejected', async () => {
+  let replies = 0
+  const fetchImpl: typeof fetch = async (input, init) => {
+    const url = input instanceof Request ? input.url : input.toString()
+    if (url.includes('/tenant_access_token/internal')) {
+      return new Response(JSON.stringify({ code: 0, msg: 'ok', tenant_access_token: 'tenant-token', expire: 7200 }), { status: 200 })
+    }
+    replies += 1
+    const body = typeof init?.body === 'string' ? JSON.parse(init.body) as { msg_type?: string } : {}
+    return body.msg_type === 'interactive'
+      ? new Response(JSON.stringify({ code: 230001, msg: 'card invalid' }), { status: 200 })
+      : new Response(JSON.stringify({ code: 0, msg: 'ok' }), { status: 200 })
+  }
+  const client = new FeishuApiClient(fetchImpl, () => 1_000)
+  const credentials = parseFeishuCredentials(feishuRuntime(JSON.stringify({
+    version: 1,
+    app_secret: 'secret',
+    verification_token: 'verify',
+    encrypt_key: 'encrypt',
+  })))
+  await client.replyText(credentials, 'generation-1', 'om_1', 'hello')
+  assert.equal(replies, 2)
 })
 
 void test('verifies and decrypts WeCom callbacks', () => {
@@ -301,6 +330,77 @@ void test('reply collector correlates channel messages and enqueues final text',
     assert.equal(due[0]?.platformMessageId, 'om_1')
     assert.equal(store.getChannelInboundById(inbound.id)?.status, 'done')
     assert.equal(store.getChannelTurnByInbound(inbound.id)?.status, 'completed')
+  } finally {
+    void ctx.fiber.dispose()
+    store.close()
+  }
+})
+
+void test('reply collector streams assistant deltas into one card and skips the final outbox row', async () => {
+  const store = new CapabilityStore(':memory:', key)
+  const ctx = new Context()
+  const sent: { source: string; markdown: string }[] = []
+  const updates: { messageId: string; markdown: string }[] = []
+  try {
+    store.saveInstance({
+      instanceId: 'feishu_personal',
+      capabilityId: 'feishu-im',
+      name: 'Personal Feishu',
+      config: { app_id: 'cli_test', base_url: 'https://open.feishu.cn', transport: 'webhook' },
+      secret: JSON.stringify({ version: 1, app_secret: 'secret', verification_token: 'verify', encrypt_key: 'encrypt' }),
+    })
+    store.saveBotBinding({
+      channelInstanceId: 'feishu_personal',
+      agentPreset: 'manager',
+      permissionPreset: 'standard',
+      workspacePath: 'C:/workspace/manager',
+      deploymentMode: 'personal',
+      ownerExternalUserId: 'ou_owner',
+    })
+    const channel = store.getOrCreateChannelSession({
+      channelInstanceId: 'feishu_personal',
+      platform: 'feishu',
+      externalChatId: 'oc_1',
+      externalThreadId: '',
+      externalConversationKey: '[ oc_1,\]',
+      sessionId: 'session-1',
+      agentPresetSnapshot: 'manager',
+    })
+    store.recordChannelInbound({
+      channelInstanceId: 'feishu_personal',
+      platformEventId: 'event-1',
+      platformMessageId: 'om_1',
+      externalChatId: 'oc_1',
+      externalThreadId: '',
+      externalUserId: 'ou_owner',
+      source: { text: 'hello' },
+    })
+    const runtime = { resolveChannelInstance: () => ({ instanceId: 'feishu_personal' }) }
+    new ChannelReplyCollector(ctx, store, runtime as never, {
+      sendCard: async (_runtime, _target, source, markdown) => { sent.push({ source, markdown }); return 'om_card_1' },
+      updateCard: async (_runtime, messageId, markdown) => { updates.push({ messageId, markdown }) },
+    })
+    const session = { id: channel.sessionId }
+    ctx.emit('session/event', session as never, { type: 'turn/start', seq: 0, time: 1, data: { turn: 1 } } as never)
+    ctx.emit('session/event', session as never, {
+      type: 'user/message', seq: 1, time: 2,
+      data: { source: { kind: 'channel', channelInstanceId: 'feishu_personal', externalMessageId: 'om_1' } },
+    } as never)
+    ctx.emit('agent/assistant-stream', { agent: { session }, frame: { type: 'chunk', chunk: { type: 'text-delta', text: 'Hello ' } } } as never)
+    await new Promise(resolve => setTimeout(resolve, 900))
+    assert.equal(sent.length, 1)
+    assert.equal(sent[0]?.source, 'om_1')
+    assert.equal(sent[0]?.markdown, 'Hello')
+    ctx.emit('session/event', session as never, {
+      type: 'assistant/message', seq: 2, time: 3,
+      data: { turn: 1, step: 0, message: { content: [{ type: 'text', text: 'Hello world' }] }, stream: [] },
+    } as never)
+    ctx.emit('session/event', session as never, { type: 'turn/end', seq: 3, time: 4, data: { turn: 1, reason: { kind: 'completed' } } } as never)
+    await new Promise(resolve => setTimeout(resolve, 50))
+    assert.equal(updates.length, 1)
+    assert.equal(updates[0]?.messageId, 'om_card_1')
+    assert.equal(updates[0]?.markdown, 'Hello world')
+    assert.equal(store.listDueChannelOutbox().length, 0)
   } finally {
     void ctx.fiber.dispose()
     store.close()

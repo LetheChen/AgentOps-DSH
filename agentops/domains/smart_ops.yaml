@@ -1,7 +1,7 @@
 # config/domains/smart_ops.yaml
 domain: smart_ops
 display_name: 智能运维域
-description: 服务器运维、数据库管理、监控告警
+description: 基础设施运维域：服务器、数据库、日志、监控告警与部署。业务系统账号与后台配置属于 system_ops 域。
 default_permissions:
   allowed_tools:                         # 域级默认允许
     - server_status

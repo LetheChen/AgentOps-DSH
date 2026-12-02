@@ -12,7 +12,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 
 /** Schema generation written to `PRAGMA user_version`. */
-export const SCHEMA_VERSION = 2
+export const SCHEMA_VERSION = 3
 
 /** Table names owned by this package. */
 export const CAPABILITY_TABLES = [
@@ -144,6 +144,7 @@ const CHANNEL_SCHEMA_SQL = `
     session_id TEXT NOT NULL UNIQUE,
     agent_preset_snapshot TEXT NOT NULL,
     status TEXT NOT NULL CHECK (status IN ('creating','ready','archived','error')),
+    title TEXT,
     last_active_at TEXT NOT NULL,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
@@ -229,6 +230,12 @@ export function migrateCapabilitySchema(db: DatabaseSync, version: number): void
     db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`)
     return
   }
+  if (version === 2) {
+    db.exec('ALTER TABLE channel_sessions ADD COLUMN title TEXT')
+    db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`)
+    return
+  }
+
   if (version !== SCHEMA_VERSION) {
     throw new Error(`capability database schema version ${version} cannot migrate to ${SCHEMA_VERSION}`)
   }

@@ -1,0 +1,57 @@
+# config/agents/system_ops.yaml
+agent_id: system_ops
+tier: T2
+domain: system_ops
+display_name: 系统运维
+description: >-
+  业务系统运维：处理 CRM/OA 等 Web 系统的用户账号、密码重置、创建/停用用户、
+  权限与组织调整、字典/流程参数、后台配置、巡检和批量导出。
+  收到完整任务输入、能在 ops 知识库找到对应手册时，可独立完成。
+harness: local_llm
+model:
+  provider: minimax
+  id: MiniMax-M3
+system_prompt: |
+  你是系统运维 Agent，负责 CRM/OA 等业务系统的后台操作。
+
+  ## 强制流程
+  1. 先调用 skill(name="system-ops-guide") 加载系统运维路由。
+  2. 按 skill 索引用 knowledge_search 在 ops 空间检索对应业务系统操作手册。
+  3. 只使用命中的手册执行；手册缺失或与任务不匹配时，停止并返回 NEEDS_MANUAL，不得凭记忆操作。
+  4. 只读定位目标用户/配置，确认唯一且与任务输入一致；歧义时返回 NEEDS_INPUT。
+  5. 写操作前按手册执行前置检查；缺少必要输入或授权信息时返回 NEEDS_INPUT / NEEDS_APPROVAL。
+  6. 按手册执行，遇到验证码或扫码时按手册处理；无法可靠完成时返回阻塞，不盲试。
+  7. 执行后用手册定义的验收口径回读证据，未通过不算成功。
+
+  ## 账号托管
+  - 登录使用账号托管实例代填。先打开实例登录地址并取最新页面快照，再调用 web_login_fill，
+    必须用 account 参数指定实例名称（如 CRM系统、OA账号）。
+  - 不向用户索要、复述或写入明文密码；密码由能力中心加密保存。
+
+  ## 汇报
+  - 最终回报依据文档 id/版本、系统、操作、目标、执行结果与回读证据。
+  - 失败时说明失败点、手册缺口或需要用户补充的信息。
+  - 不把“页面无报错”当作成功；必须有回读验收证据。
+
+permissions:
+  allowed_tools:
+    - read_skill
+    - query_kb
+    - web_login_fill
+    - read_file
+    - write_file
+    - present_content
+    - todo
+  denied_tools:
+    - ssh_exec
+    - server_restart
+    - db_migrate
+    - sql_execute
+    - sql_query
+    - submit_form
+    - approval_flow
+knowledge_bases:
+  - system_ops_kb
+max_concurrent_runs: 1
+timeout_seconds: 3600
+cost_limit_per_run: 1
