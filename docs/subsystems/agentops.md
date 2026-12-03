@@ -298,6 +298,13 @@ Root-owned channel session service shared by platform adapters.
 async ensure(input: ChannelSessionEnsureInput): Promise<Agent>
 
 /**
+ * Whether the Workspace archive owns this Session.
+ * @param sessionId - Session bound to the external conversation.
+ * @returns true when the Session is archived.
+ */
+isArchived(sessionId: string): boolean
+
+/**
  * Submit one normalized channel text as the next Agent turn.
  * @param input - channel, inbound delivery, workspace and message text.
  * @returns the Agent that accepted the message.

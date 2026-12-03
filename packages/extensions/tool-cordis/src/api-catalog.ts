@@ -647,6 +647,12 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         returns: 'the live Agent that owns the channel conversation.',
       },
       {
+        signature: 'isArchived(sessionId: string): boolean',
+        description: 'Whether the Workspace archive owns this Session.',
+        parameters: [{ name: 'sessionId', description: 'Session bound to the external conversation.' }],
+        returns: 'true when the Session is archived.',
+      },
+      {
         signature: 'async submit(input: ChannelSubmissionInput): Promise<Agent>',
         description: 'Submit one normalized channel text as the next Agent turn.',
         parameters: [{ name: 'input', description: 'channel, inbound delivery, workspace and message text.' }],
@@ -5480,7 +5486,7 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'CapabilityTransport',
-    declaration: 'export type CapabilityTransport = \'rest\' | \'mcp\' | \'cli\' | \'webhook\' | \'oauth\' | \'skill\';',
+    declaration: 'export type CapabilityTransport = \'rest\' | \'mcp\' | \'cli\' | \'webhook\' | \'oauth\' | \'skill\' | \'browser\';',
   },
   {
     name: 'CatalogEntry',

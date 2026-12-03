@@ -1,5 +1,5 @@
 ---
-description: "把带签名的飞书与企业微信机器人回调路由到一个 preset Agent Session，并通过平台应用 API 持久投递回复。"
+description: "把带签名的飞书与企业微信机器人回调路由到一个 preset Agent Session，并通过平台应用 API 流式或持久投递回复。"
 kind: "package-reference"
 ---
 
@@ -9,7 +9,7 @@ kind: "package-reference"
 
 ## 概述
 
-挂载这个 Host 插件后，一个飞书机器人或企业微信机器人可以驱动一个 preset Agent。飞书支持官方 WebSocket 长连接与带签名的 HTTP 回调；企业微信使用加密回调。机器人绑定选择 preset、权限 preset、工作区与投放策略；每个外部会话或话题映射到一个 DSH Session。入站平台事件先去重再提交，完成的 assistant turn 生成持久 outbox，由回复 worker 投递。
+挂载这个 Host 插件后，一个飞书机器人或企业微信机器人可以驱动一个 preset Agent。飞书支持官方 WebSocket 长连接与带签名的 HTTP 回调；企业微信使用加密回调。机器人绑定选择 preset、权限 preset、工作区与投放策略；每个外部会话或话题映射到一个 DSH Session。入站平台事件先去重再提交。消息被接受后立即回复确认，assistant 增量刷新同一张飞书 Markdown 卡片；流式不可用时，完成的 turn 回退为持久 outbox 行。已归档的 DSH Session 不会被 resume：下一条消息会把会话回收为一个全新 Session。
 
 机器人路由与能力工具授权分离。机器人实例选择 preset Agent；该 preset 仍通过既有能力绑定访问连接器实例。
 
@@ -62,17 +62,17 @@ kind: "package-reference"
 |---|---|
 | `src/dsh.ts` | 根插件装配、路由注册与 outbox 生命周期 |
 | `src/http.ts` | 飞书与企业微信公开回调路由 |
-| `src/feishu.ts` | 飞书签名校验、载荷解密、事件归一与消息回复 |
+| `src/feishu.ts` | 飞书签名校验、载荷解密、事件归一、Markdown 卡片回复与卡片更新 |
 | `src/feishu-ws.ts` | 飞书官方 WebSocket 长连接与扁平事件归一 |
 | `src/wecom.ts` | 企业微信签名校验、AES-CBC 解密、XML 归一与应用消息投递 |
 | `src/ingress.ts` | 投放策略、入站去重、外部会话到 Session 的绑定与 Agent 提交 |
 | `src/session.ts` | 热 Agent 复用、冷 `resume`、新 `create` 与显式 preset 挂载 |
-| `src/reply-collector.ts` | `user/message` 关联、assistant 文本收集、turn 完成与 outbox 创建 |
+| `src/reply-collector.ts` | `user/message` 关联、assistant-stream 卡片刷新、turn 完成与 outbox 回退 |
 | `src/outbox.ts` | 飞书与企业微信回复的租约重试 worker |
 
 外部会话的第一条消息固定 preset 快照。热 Agent 直接复用，不重复 `resume`；冷但已就绪的 Session 使用 `agents.resume`；新会话使用 `agents.create`。所有冷启动或新建 Agent 都显式挂载所选 preset。入站消息在提交 Agent 前落库；初始化失败会同时把频道 Session 与入站行标记为失败。
 
-回复恢复器不在 Session 事件回调里直接发送。它在 `turn/end` 后写一条最终 outbox 行；worker 带 lease 领取，通过平台 API 发送，并记录重试或死信。飞书回复目标为原消息 id，以保留话题归属；企业微信回复把入站发送者 id 作为 `touser`。
+每条被接受的消息都会先入队一条即时确认。turn 运行期间，`agent/assistant-stream` 的文本增量按节流刷新到同一张交互式 Markdown 卡片；`turn/end` 定稿该卡片并跳过最终 outbox 行。卡片创建或更新失败时，恢复器改为写一条最终 outbox 行。worker 带 lease 领取，通过平台 API 发送，并记录重试或死信。飞书回复目标为原消息 id，以保留话题归属；企业微信回复把入站发送者 id 作为 `touser`，并在 turn 结束时一次性发送纯文本。
 
 </details>
 
@@ -102,7 +102,8 @@ kind: "package-reference"
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- **仅文本对话** — 支持飞书文本与富文本 post、企业微信文本；卡片、文件、图片与语音尚未支持。
+- **入站仅文本** — 接受飞书文本与富文本 post、企业微信文本；入站卡片、文件、图片与语音尚未支持。出站飞书回复使用交互式 Markdown 卡片并带纯文本兜底；企业微信回复为纯文本。
+- **流式范围** — 仅飞书把 assistant 增量刷新到一张实时卡片；企业微信在 turn 结束时一次性投递。
 - **入站部署** — 飞书 WebSocket 模式需要启用 `im.message.receive_v1` 事件订阅并保持 Host 进程运行；Webhook 与企业微信模式需要公网 HTTPS 回调或隧道。
 - **个人 Agent 路由** — 尚无外部用户主体模型、员工编号参数绑定或多用户 Session 共享；受信群仍使用机器人绑定的一个 preset 与权限策略。
 

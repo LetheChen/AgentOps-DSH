@@ -3,14 +3,14 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write packages/agentops/channel-gateway/README.md
 /:
-  en: d8c869ecb94b613a
-  zh: bbac40a17835dcc3
+  en: f404ec9e81fbb348
+  zh: c6dc927d2d5feb4b
 /agentops-dsh-channel-gateway:
   en: 0c166b496a8fec8a
   zh: d69889df1730b5f9
 /agentops-dsh-channel-gateway/summary:
-  en: 59db16b85de11857
-  zh: b5440a9195286cff
+  en: 5207a07d47417706
+  zh: 07e021a5f77b0bc9
 /agentops-dsh-channel-gateway/table-of-contents:
   en: d152484eb41ac6b4
   zh: 70cecffc6351dc62
@@ -18,8 +18,8 @@
   en: cc543451578cade1
   zh: 4be58a59769e82eb
 /agentops-dsh-channel-gateway/understand-the-implementation:
-  en: 6fdc250e28d5f306
-  zh: 9e2a40c42e1710a0
+  en: 41e013018b2d0308
+  zh: bb909f1a3f5676c0
 /agentops-dsh-channel-gateway/further-exploration:
   en: a9a00eb8104ef868
   zh: ae1a8fac4278e167
@@ -30,8 +30,8 @@
   en: 4e61b3a43395f53e
   zh: 8cbe615515761615
 /agentops-dsh-channel-gateway/known-limitations-and-deferred-work:
-  en: b6488973b0790845
-  zh: a6385c406decdcba
+  en: 0af2a7c239602afe
+  zh: 267618f1ad1a4783
 /agentops-dsh-channel-gateway/known-limitations-and-deferred-work/dev-note:
   en: e67f633dc6fe7773
   zh: 8ec3e73528ddb1a6
