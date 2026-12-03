@@ -535,7 +535,7 @@ export class CapabilityStore {
    */
   getChannelInstanceRuntime(instanceId: string): ChannelInstanceRuntime {
     const row = this.#db.prepare('SELECT * FROM capability_instances WHERE instance_id = ?').get(instanceId) as InstanceRow | undefined
-    if (row === undefined || (row.capability_id !== 'feishu-im' && row.capability_id !== 'wecom-app')) {
+    if (row === undefined || (row.capability_id !== 'feishu-im' && row.capability_id !== 'wecom-app' && row.capability_id !== 'wecom-aibot')) {
       throw new CapabilityError('CAPABILITY_INSTANCE_UNAVAILABLE', `channel instance ${instanceId} is not a bot instance`)
     }
     if (row.status !== 'enabled') {
@@ -732,9 +732,9 @@ export class CapabilityStore {
   saveChannelAppIdentity(input: ChannelAppIdentityInput, actor: string = 'owner'): ChannelAppIdentity {
     const instance = this.getInstance(input.channelInstanceId)
     if (instance === null) throw new CapabilityStoreError('CAPABILITY_INSTANCE_MISMATCH', `channel instance ${input.channelInstanceId} is missing`)
-    const expectedCapability = input.platform === 'feishu' ? 'feishu-im' : 'wecom-app'
-    if (instance.capabilityId !== expectedCapability) {
-      throw new CapabilityStoreError('CAPABILITY_INSTANCE_MISMATCH', `instance ${input.channelInstanceId} is not a ${expectedCapability} instance`)
+    const expectedCapability = input.platform === 'feishu' ? ['feishu-im'] : ['wecom-app', 'wecom-aibot']
+    if (!expectedCapability.includes(instance.capabilityId)) {
+      throw new CapabilityStoreError('CAPABILITY_INSTANCE_MISMATCH',`instance ${input.channelInstanceId} is not a ${expectedCapability.join(' / ')} instance`)
     }
     const externalAppId = input.externalAppId.trim()
     if (externalAppId === '') throw new CapabilityStoreError('CAPABILITY_CONFIG_INVALID', 'external app id is required')

@@ -12,6 +12,7 @@ import { ChannelIngress } from './ingress.ts'
 import { ChannelSessionService } from './session.ts'
 import { createChannelHttpHandler } from './http.ts'
 import { FeishuLongConnectionService } from './feishu-ws.ts'
+import { WeComAiBotService } from './wecom-aibot-ws.ts'
 import { ChannelOutboxWorker, PlatformReplyTransport } from './outbox.ts'
 import { ChannelReplyCollector } from './reply-collector.ts'
 
@@ -72,14 +73,15 @@ export function apply(ctx: Context, config: Config = {
   outboxLeaseMs: 60_000,
 }): void {
   assertConfig(config)
-  const transport = new PlatformReplyTransport()
   const store = ctx.capabilityRuntime.store
   const sessions = new ChannelSessionService(ctx)
   const ingress = new ChannelIngress(ctx, store, sessions)
+  const aiBots = new WeComAiBotService(ctx, store, ingress)
+  const transport = new PlatformReplyTransport(undefined, undefined, aiBots)
   const recovered = ingress.recover()
   if (recovered > 0) ctx.logger.info(`agentops-channel-gateway: recovering ${recovered} inbound delivery(s)`)
   const longConnections = new FeishuLongConnectionService(ctx, store, ingress)
-  new ChannelReplyCollector(ctx, store, ctx.capabilityRuntime, transport)
+  new ChannelReplyCollector(ctx, store, ctx.capabilityRuntime, transport, aiBots)
   const worker = new ChannelOutboxWorker(
     ctx,
     store,
@@ -100,6 +102,12 @@ export function apply(ctx: Context, config: Config = {
     void longConnections.start().catch((error: unknown) => {
       ctx.logger.warn(`agentops-channel-gateway: Feishu websocket startup failed: ${error instanceof Error ? error.message : String(error)}`)
     })
+    ctx.effect(() => {
+      void aiBots.start().catch((error: unknown) => {
+        ctx.logger.warn('agentops-channel-gateway: WeCom aibot startup failed: ' + (error instanceof Error ? error.message : String(error)))
+      })
+      return () => { aiBots.stop() }
+    }, 'agentops-channel-gateway: WeCom aibot')
     return () => { longConnections.stop() }
   }, 'agentops-channel-gateway: Feishu websocket')
   ctx.effect(() => ctx.webServer.register({

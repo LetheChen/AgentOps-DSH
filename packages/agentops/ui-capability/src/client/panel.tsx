@@ -1306,7 +1306,7 @@ function BotBindingPanel({ api, instances, presets, t, onError, onNotice }: {
   readonly onNotice: (message: string | null) => void
 }): ReactElement {
   const botInstances = useMemo(
-    () => instances.filter(item => item.capabilityId === 'feishu-im' || item.capabilityId === 'wecom-app'),
+    () => instances.filter(item => item.capabilityId === 'feishu-im' || item.capabilityId === 'wecom-app' || item.capabilityId === 'wecom-aibot'),
     [instances],
   )
   const [bindings, setBindings] = useState<readonly BotBindingView[]>([])
@@ -1326,7 +1326,8 @@ function BotBindingPanel({ api, instances, presets, t, onError, onNotice }: {
     if (saved === undefined || saved === '' || presets.some(item => item.id === saved)) return presets
     return [{ id: saved, name: saved, isDefault: false }, ...presets]
   }, [presets, selectedBinding])
-  const selectedPlatform = botInstances.find(item => item.instanceId === selected)?.capabilityId === 'wecom-app' ? 'wecom' : 'feishu'
+  const selectedInstance = botInstances.find(item => item.instanceId === selected)
+  const selectedPlatform = selectedInstance?.capabilityId === 'wecom-app' || selectedInstance?.capabilityId === 'wecom-aibot' ? 'wecom' : 'feishu'
   const channelStatusLabel = (status: ChannelSessionView['status']): string => {
     switch (status) {
       case 'creating': return t('channels.status.creating')
@@ -1419,9 +1420,13 @@ function BotBindingPanel({ api, instances, presets, t, onError, onNotice }: {
                 {botInstances.map(item => <option key={item.instanceId} value={item.instanceId}>{item.name} · {item.capabilityId}</option>)}
               </select>
             </label>
-            <div className="ao-capability-muted ao-capability-mono">
-              {t('channels.callback').replace('{instanceId}', selected).replace('{platform}', selectedPlatform)}
-            </div>
+            {selectedInstance?.capabilityId === 'wecom-aibot' ? (
+              <div className="ao-capability-muted">{t('channels.aibot')}</div>
+            ) : (
+              <div className="ao-capability-muted ao-capability-mono">
+                {t('channels.callback').replace('{instanceId}', selected).replace('{platform}', selectedPlatform)}
+              </div>
+            )}
           </div>
           <div className="ao-capability-schema-fields">
             <label className="ao-capability-field">

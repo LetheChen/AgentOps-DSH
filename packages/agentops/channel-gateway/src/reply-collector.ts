@@ -17,6 +17,7 @@ import type { Session, SessionEvent } from '@deepseek-ai/dsh-session'
 import type { CapabilityStore, ChannelInbound, ChannelTurn } from '@agentops/dsh-capability'
 
 import type { ChannelInstanceResolver, ChannelStreamTransport } from './outbox.ts'
+import type { WeComAiBotService } from './wecom-aibot-ws.ts'
 import './source.ts'
 
 interface StreamState {
@@ -49,6 +50,7 @@ export class ChannelReplyCollector {
   readonly #store: CapabilityStore
   readonly #runtime: ChannelInstanceResolver | undefined
   readonly #stream: ChannelStreamTransport | undefined
+  readonly #aibot: WeComAiBotService | undefined
   readonly #active = new Map<string, ActiveTurn>()
 
   /**
@@ -62,10 +64,12 @@ export class ChannelReplyCollector {
     store: CapabilityStore,
     runtime?: ChannelInstanceResolver,
     stream?: ChannelStreamTransport,
+    aibot?: WeComAiBotService,
   ) {
     this.#store = store
     this.#runtime = runtime
     this.#stream = stream
+    this.#aibot = aibot
     ctx.effect(() => ctx.on('session/event', (session, event) => {
       try {
         this.#observe(session, event)
@@ -171,6 +175,21 @@ export class ChannelReplyCollector {
   }
 
   async #flushFinal(inbound: ChannelInbound, messageId: string, text: string, fallback: () => void): Promise<void> {
+    if (messageId.startsWith('aibot:')) {
+      const streamId = messageId.slice('aibot:'.length)
+      const replier = this.#aibot?.replier(inbound.platformMessageId, streamId)
+      if (replier !== undefined) {
+        try {
+          await replier.stream('', text, true)
+          return
+        } catch {
+          fallback()
+          return
+        }
+      }
+      fallback()
+      return
+    }
     const runtime = this.#runtime?.resolveChannelInstance(inbound.channelInstanceId)
     const stream = this.#stream
     if (runtime === undefined || stream === undefined) {
@@ -213,6 +232,21 @@ export class ChannelReplyCollector {
     if (inbound === null) return
     const markdown = state.stream.text.trim()
     if (markdown === '') return
+    const streamId = 'aibot:' + sessionId + ':' + state.turn
+    const aibot = this.#aibot?.replier(inbound.platformMessageId, streamId)
+    if (aibot !== undefined) {
+      state.stream.flushing = true
+      state.stream.lastFlushAt = Date.now()
+      try {
+        await aibot.stream('', markdown, false)
+        state.stream.messageId = streamId
+      } catch {
+        state.stream.failed = true
+      } finally {
+        state.stream.flushing = false
+      }
+      return
+    }
     const runtime = this.#runtime?.resolveChannelInstance(inbound.channelInstanceId)
     const stream = this.#stream
     if (runtime === undefined || stream === undefined) return

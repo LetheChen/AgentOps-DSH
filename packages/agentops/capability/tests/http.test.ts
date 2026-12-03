@@ -22,7 +22,7 @@ void test('catalog and instance reads use stable capability routes', async () =>
     const catalog = await api.handle({ method: 'GET', path: '/api/agentops/capabilities/catalog' })
     assert.equal(catalog.status, 200)
     const catalogBody = catalog.body as { capabilities: unknown[] }
-    assert.equal(catalogBody.capabilities.length, 14)
+    assert.equal(catalogBody.capabilities.length, 15)
 
     const created = await api.handle({
       method: 'POST',

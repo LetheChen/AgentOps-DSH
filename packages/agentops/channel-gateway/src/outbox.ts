@@ -14,6 +14,7 @@ import type {
 import { parseChannelCredentials } from './credentials.ts'
 import { FeishuApiClient } from './feishu.ts'
 import { WeComApiClient } from './wecom.ts'
+import type { WeComAiBotService } from './wecom-aibot-ws.ts'
 
 /** Decrypted channel-instance lookup used by the outbox worker. */
 export interface ChannelInstanceResolver {
@@ -48,20 +49,31 @@ export interface ChannelStreamTransport {
 export class PlatformReplyTransport implements ChannelReplyTransport, ChannelStreamTransport {
   readonly #feishu: FeishuApiClient
   readonly #wecom: WeComApiClient
+  readonly #aibot: WeComAiBotService | undefined
 
   /**
    * @param feishu - Feishu HTTP client.
-   * @param wecom - WeCom HTTP client.
+   * @param wecom - WeCom application-message HTTP client.
+   * @param aibot - optional WeCom intelligent-robot long-connection service.
    */
-  constructor(feishu: FeishuApiClient = new FeishuApiClient(), wecom: WeComApiClient = new WeComApiClient()) {
+  constructor(
+    feishu: FeishuApiClient = new FeishuApiClient(),
+    wecom: WeComApiClient = new WeComApiClient(),
+    aibot?: WeComAiBotService,
+  ) {
     this.#feishu = feishu
     this.#wecom = wecom
+    this.#aibot = aibot
   }
 
   async send(runtime: ChannelInstanceRuntime, target: string, sourceMessageId: string, text: string): Promise<void> {
     const credentials = parseChannelCredentials(runtime)
     if (credentials.platform === 'feishu') {
       await this.#feishu.replyText(credentials, runtime.credentialGeneration, sourceMessageId, text)
+      return
+    }
+    if (credentials.platform === 'wecom-aibot') {
+      await this.#aibotReply(sourceMessageId, text)
       return
     }
     await this.#wecom.sendText(credentials, runtime.credentialGeneration, target, text)
@@ -72,6 +84,10 @@ export class PlatformReplyTransport implements ChannelReplyTransport, ChannelStr
     if (credentials.platform === 'feishu') {
       return this.#feishu.replyCard(credentials, runtime.credentialGeneration, sourceMessageId, markdown)
     }
+    if (credentials.platform === 'wecom-aibot') {
+      await this.#aibotReply(sourceMessageId, markdown)
+      return ''
+    }
     await this.#wecom.sendText(credentials, runtime.credentialGeneration, target, markdown)
     return ''
   }
@@ -81,6 +97,12 @@ export class PlatformReplyTransport implements ChannelReplyTransport, ChannelStr
     if (credentials.platform === 'feishu') {
       await this.#feishu.updateCard(credentials, runtime.credentialGeneration, messageId, markdown)
     }
+  }
+
+  async #aibotReply(sourceMessageId: string, text: string): Promise<void> {
+    const replier = this.#aibot?.replier(sourceMessageId, 'outbox:' + sourceMessageId)
+    if (replier === undefined) throw new Error('WeCom aibot reply frame is unavailable for ' + sourceMessageId)
+    await replier.stream('', text, true)
   }
 }
 

@@ -9,7 +9,7 @@ kind: "package-reference"
 
 ## 概述
 
-挂载这个 Host 插件后，一个飞书机器人或企业微信机器人可以驱动一个 preset Agent。飞书支持官方 WebSocket 长连接与带签名的 HTTP 回调；企业微信使用加密回调。机器人绑定选择 preset、权限 preset、工作区与投放策略；每个外部会话或话题映射到一个 DSH Session。入站平台事件先去重再提交。消息被接受后立即回复确认，assistant 增量刷新同一张飞书 Markdown 卡片；流式不可用时，完成的 turn 回退为持久 outbox 行。已归档的 DSH Session 不会被 resume：下一条消息会把会话回收为一个全新 Session。
+挂载这个 Host 插件后，一个飞书机器人或企业微信机器人可以驱动一个 preset Agent。飞书与企业微信智能机器人支持官方 WebSocket 长连接；飞书 Webhook 与企业微信自建应用使用签名或加密回调。机器人绑定选择 preset、权限 preset、工作区与投放策略；每个外部会话或话题映射到一个 DSH Session。入站平台事件先去重再提交。消息被接受后立即回复确认，assistant 增量刷新同一张飞书 Markdown 卡片；流式不可用时，完成的 turn 回退为持久 outbox 行。已归档的 DSH Session 不会被 resume：下一条消息会把会话回收为一个全新 Session。
 
 机器人路由与能力工具授权分离。机器人实例选择 preset Agent；该 preset 仍通过既有能力绑定访问连接器实例。
 
@@ -47,6 +47,8 @@ kind: "package-reference"
 | 飞书 | `https://<host>/agentops/channels/<instanceId>/feishu` |
 | 企业微信 | `https://<host>/agentops/channels/<instanceId>/wecom` |
 
+企业微信智能机器人使用 `wecom-aibot` 实例：创建时填写机器人 Bot ID 与 `{version, secret}` 凭证；网关连接 `wss://openws.work.weixin.qq.com`，无需公网回调地址。
+
 飞书 WebSocket 需要在应用中启用 `im.message.receive_v1` 事件。回调在 HTTP 传输层是公开路由，但每个事件都要通过平台签名和密封实例凭证认证；Web GUI 的 owner cookie 不能替代平台认证。
 
 -----
@@ -65,6 +67,7 @@ kind: "package-reference"
 | `src/feishu.ts` | 飞书签名校验、载荷解密、事件归一、Markdown 卡片回复与卡片更新 |
 | `src/feishu-ws.ts` | 飞书官方 WebSocket 长连接与扁平事件归一 |
 | `src/wecom.ts` | 企业微信签名校验、AES-CBC 解密、XML 归一与应用消息投递 |
+| `src/wecom-aibot-ws.ts` | 企业微信智能机器人 WebSocket 长连接、帧注册与流式回复 |
 | `src/ingress.ts` | 投放策略、入站去重、外部会话到 Session 的绑定与 Agent 提交 |
 | `src/session.ts` | 热 Agent 复用、冷 `resume`、新 `create` 与显式 preset 挂载 |
 | `src/reply-collector.ts` | `user/message` 关联、assistant-stream 卡片刷新、turn 完成与 outbox 回退 |
@@ -103,7 +106,7 @@ kind: "package-reference"
 <a id="known-limitations-and-deferred-work"></a>
 
 - **入站仅文本** — 接受飞书文本与富文本 post、企业微信文本；入站卡片、文件、图片与语音尚未支持。出站飞书回复使用交互式 Markdown 卡片并带纯文本兜底；企业微信回复为纯文本。
-- **流式范围** — 仅飞书把 assistant 增量刷新到一张实时卡片；企业微信在 turn 结束时一次性投递。
+- **流式范围** — 飞书与企业微信智能机器人把 assistant 增量刷新到一条实时消息；企业微信自建应用在 turn 结束时一次性投递。
 - **入站部署** — 飞书 WebSocket 模式需要启用 `im.message.receive_v1` 事件订阅并保持 Host 进程运行；Webhook 与企业微信模式需要公网 HTTPS 回调或隧道。
 - **个人 Agent 路由** — 尚无外部用户主体模型、员工编号参数绑定或多用户 Session 共享；受信群仍使用机器人绑定的一个 preset 与权限策略。
 

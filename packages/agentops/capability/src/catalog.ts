@@ -233,6 +233,33 @@ export const BUILTIN_CAPABILITIES: readonly CapabilityDefinition[] = [
     credentialRequired: true,
   },
   {
+    capabilityId: 'wecom-aibot',
+    name: '企业微信智能机器人',
+    category: 'message',
+    provider: 'wecom',
+    description: '通过企业微信智能机器人长连接（Bot ID + Secret）接收消息并流式回复。',
+    transports: ['websocket'],
+    configSchema: [
+      f('bot_id', 'Bot ID', 'string', {
+        placeholder: 'aibot_xxx',
+        description: '企业微信智能机器人后台的 Bot ID。',
+      }),
+      f('ws_url', '长连接地址', 'string', {
+        required: false,
+        placeholder: 'wss://openws.work.weixin.qq.com',
+        description: '默认即可；私有部署企业按管理端给出的地址填写。',
+      }),
+      credentialField('机器人 Secret', {
+        placeholder: '{"version":1,"secret":"..."}',
+        description: '加密保存 {version, secret}。长连接专用密钥，与回调模式的 Token/EncodingAESKey 不同。',
+      }),
+    ],
+    riskLevel: 'medium',
+    authorizationCapabilityId: 'wecom-aibot',
+    supportsInstances: true,
+    credentialRequired: true,
+  },
+  {
     capabilityId: 'tianyancha',
     name: '天眼查',
     category: 'data',

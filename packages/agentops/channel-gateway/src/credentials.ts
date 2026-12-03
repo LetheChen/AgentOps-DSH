@@ -32,8 +32,16 @@ export interface WeComAppCredentials {
   readonly baseUrl: string
 }
 
+/** WeCom intelligent-robot (aibot) long-connection identity. */
+export interface WeComAiBotCredentials {
+  readonly platform: 'wecom-aibot'
+  readonly botId: string
+  readonly secret: string
+  readonly wsUrl: string
+}
+
 /** One parsed bot application identity. */
-export type ChannelAppCredentials = FeishuAppCredentials | WeComAppCredentials
+export type ChannelAppCredentials = FeishuAppCredentials | WeComAppCredentials | WeComAiBotCredentials
 
 function object(value: unknown, label: string): Record<string, unknown> {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
@@ -124,8 +132,25 @@ export function parseWeComCredentials(runtime: ChannelInstanceRuntime): WeComApp
  * @param runtime - decrypted instance configuration and credential envelope.
  * @returns the matching platform identity.
  */
+/**
+ * Parse one WeCom intelligent-robot (aibot) long-connection instance.
+ * @param runtime - decrypted instance configuration and credential envelope.
+ * @returns the bot id, secret, and WebSocket endpoint.
+ */
+export function parseWeComAiBotCredentials(runtime: ChannelInstanceRuntime): WeComAiBotCredentials {
+  if (runtime.capabilityId !== 'wecom-aibot') throw new TypeError(`${runtime.instanceId} is not a wecom-aibot instance`)
+  const secret = secretObject(runtime.secret)
+  const wsUrl = configText(runtime, 'ws_url')
+  return {
+    platform: 'wecom-aibot',
+    botId: configString(runtime, 'bot_id'),
+    secret: requiredString(secret, 'secret'),
+    wsUrl: wsUrl === '' ? 'wss://openws.work.weixin.qq.com' : wsUrl,
+  }
+}
+
 export function parseChannelCredentials(runtime: ChannelInstanceRuntime): ChannelAppCredentials {
-  return runtime.capabilityId === 'feishu-im'
-    ? parseFeishuCredentials(runtime)
-    : parseWeComCredentials(runtime)
+  if (runtime.capabilityId === 'feishu-im') return parseFeishuCredentials(runtime)
+  if (runtime.capabilityId === 'wecom-aibot') return parseWeComAiBotCredentials(runtime)
+  return parseWeComCredentials(runtime)
 }

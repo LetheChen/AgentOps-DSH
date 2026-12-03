@@ -6,7 +6,7 @@ import { Context } from '@deepseek-ai/cordis'
 import { CapabilityStore, type BotBinding, type ChannelInstanceRuntime } from '@agentops/dsh-capability'
 
 import type { MasterKey } from '../../vault/src/crypto.ts'
-import { parseFeishuCredentials, parseWeComCredentials } from '../src/credentials.ts'
+import { parseFeishuCredentials, parseWeComAiBotCredentials, parseWeComCredentials } from '../src/credentials.ts'
 import {
   decodeFeishuCallback,
   encryptFeishuPayload,
@@ -24,6 +24,7 @@ import {
   verifyWeComSignature,
   weComSignature,
 } from '../src/wecom.ts'
+import { wecomAiBotInbound } from '../src/wecom-aibot-ws.ts'
 
 const key: MasterKey = { key: Buffer.alloc(32, 3), source: 'env' }
 
@@ -464,4 +465,42 @@ void test('outbox worker delivers a claimed reply and marks it sent', async () =
     await ctx.fiber.dispose()
     store.close()
   }
+})
+
+
+void test('normalizes a WeCom intelligent-robot text frame', () => {
+  const message = wecomAiBotInbound({
+    cmd: 'aibot_msg_callback',
+    headers: { req_id: 'req-1' },
+    body: {
+      msgid: 'msg-1',
+      aibotid: 'bot-1',
+      chatid: 'chat-1',
+      chattype: 'single',
+      from: { userid: 'user-1' },
+      create_time: 1,
+      msgtype: 'text',
+      text: { content: 'hello' },
+    },
+  }, 'wecom_bot')
+  assert.equal(message?.platform, 'wecom')
+  assert.equal(message?.externalUserId, 'user-1')
+  assert.equal(message?.externalChatId, 'chat-1')
+  assert.equal(message?.platformEventId, 'wecom-aibot:msg-1')
+  assert.equal(message?.text, 'hello')
+})
+
+void test('parses WeCom intelligent-robot credentials with the default long-connection URL', () => {
+  const credentials = parseWeComAiBotCredentials({
+    instanceId: 'wecom_bot',
+    capabilityId: 'wecom-aibot',
+    name: 'WeCom bot',
+    config: { bot_id: 'bot-1' },
+    secret: JSON.stringify({ version: 1, secret: 'bot-secret' }),
+    credentialGeneration: 'g1',
+  })
+  assert.equal(credentials.platform, 'wecom-aibot')
+  assert.equal(credentials.botId, 'bot-1')
+  assert.equal(credentials.secret, 'bot-secret')
+  assert.equal(credentials.wsUrl, 'wss://openws.work.weixin.qq.com')
 })

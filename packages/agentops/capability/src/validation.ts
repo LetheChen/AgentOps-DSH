@@ -354,7 +354,7 @@ export function validateCapabilitySecret(
   config: Readonly<Record<string, unknown>> = {},
 ): void {
   if (secret === undefined || secret === '') return
-  if (capabilityId !== 'feishu-im' && capabilityId !== 'wecom-app') return
+  if (capabilityId !== 'feishu-im' && capabilityId !== 'wecom-app' && capabilityId !== 'wecom-aibot') return
   let parsed: unknown
   try {
     parsed = JSON.parse(secret)
@@ -371,7 +371,7 @@ export function validateCapabilitySecret(
     ? feishuTransport === 'webhook'
       ? ['app_secret', 'verification_token', 'encrypt_key']
       : ['app_secret']
-    : ['corp_secret', 'token', 'encoding_aes_key']
+    : capabilityId === 'wecom-aibot' ? ['secret'] : ['corp_secret', 'token', 'encoding_aes_key']
   for (const field of fields) {
     if (text(record[field]) === '') throw new CapabilityConfigValidationError(`应用凭证缺少 ${field}`)
   }

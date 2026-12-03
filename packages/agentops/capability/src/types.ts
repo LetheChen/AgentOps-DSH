@@ -8,7 +8,7 @@
 export type InstanceStatus = 'enabled' | 'disabled' | 'error'
 
 /** Runtime protocols a capability can expose. */
-export type CapabilityTransport = 'rest' | 'mcp' | 'cli' | 'webhook' | 'oauth' | 'skill' | 'browser'
+export type CapabilityTransport = 'rest' | 'mcp' | 'cli' | 'webhook' | 'oauth' | 'skill' | 'browser' | 'websocket'
 
 /** One form field declared by a capability definition. */
 export interface CapabilityConfigField {
@@ -148,7 +148,7 @@ export type ChannelTurnStatus = 'open' | 'completed' | 'failed'
 export type ChannelOutboxStatus = 'pending' | 'sending' | 'sent' | 'failed' | 'dead'
 
 /** Capability ids that accept inbound platform events. */
-export type ChannelCapabilityId = 'feishu-im' | 'wecom-app'
+export type ChannelCapabilityId = 'feishu-im' | 'wecom-app' | 'wecom-aibot'
 
 /** Decrypted host-only runtime data for one inbound bot instance. */
 export interface ChannelInstanceRuntime {
