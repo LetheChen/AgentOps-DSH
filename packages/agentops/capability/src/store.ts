@@ -170,6 +170,21 @@ interface ChannelOutboxRow extends Record<string, SQLOutputValue> {
 }
 
 /** One mutation is rejected before any row changes. */
+/**
+ * Wrap a raw WeCom aibot secret into the sealed envelope the adapter expects.
+ * Operators can paste either the bare Secret or a full {version, secret} JSON.
+ * @param capabilityId - capability receiving the credential.
+ * @param secret - operator-entered credential.
+ * @returns the enveloped secret, or the input unchanged for other capabilities.
+ */
+function normalizeInstanceSecret(capabilityId: string, secret: string | undefined): string | undefined {
+  if (secret === undefined || secret.trim() === '') return secret
+  if (capabilityId !== 'wecom-aibot') return secret
+  const trimmed = secret.trim()
+  if (trimmed.startsWith('{')) return trimmed
+  return JSON.stringify({ version: 1, secret: trimmed })
+}
+
 export class CapabilityStoreError extends Error {
   /**
    * @param code - stable error code.
@@ -589,11 +604,12 @@ export class CapabilityStore {
     if (input.name.trim() === '') {
       throw new CapabilityStoreError('CAPABILITY_CONFIG_INVALID', 'instance name is required')
     }
+    const secret = normalizeInstanceSecret(input.capabilityId, input.secret)
     // Reject a malformed connector before the transaction opens, so an
     // operator sees which field is wrong instead of a later send-time failure.
     assertConfigShape(capability, input.config)
     const config = validateInstanceConfig(capability, input.config)
-    validateCapabilitySecret(input.capabilityId, input.secret, config)
+    validateCapabilitySecret(input.capabilityId, secret, config)
     const instanceId = input.instanceId?.trim() || `int_${randomUUID().replaceAll('-', '')}`
     const existing = this.getInstance(instanceId)
     const at = now()
@@ -609,8 +625,8 @@ export class CapabilityStore {
           input.name.trim(),
           JSON.stringify(config),
           JSON.stringify(input.accessPolicy ?? {}),
-          input.secret === undefined || input.secret.length === 0 ? null : sealCapabilitySecret(this.#key, instanceId, input.secret),
-          input.secret === undefined || input.secret.length === 0 ? null : at,
+          secret === undefined || secret.length === 0 ? null : sealCapabilitySecret(this.#key, instanceId, secret),
+          secret === undefined || secret.length === 0 ? null : at,
           input.status ?? 'enabled',
           actor,
           actor,
@@ -618,8 +634,8 @@ export class CapabilityStore {
           at,
         )
       } else {
-        const secretClause = input.secret !== undefined && input.secret.length > 0
-          ? { cipher: sealCapabilitySecret(this.#key, instanceId, input.secret), at }
+        const secretClause = secret !== undefined && secret.length > 0
+          ? { cipher: sealCapabilitySecret(this.#key, instanceId, secret), at }
           : { cipher: null, at: null }
         this.#db.prepare(
           'UPDATE capability_instances SET capability_id = ?, name = ?, config_json = ?, access_policy_json = ?, ' +
@@ -640,7 +656,7 @@ export class CapabilityStore {
       }
       this.#appendAudit(actor, existing === null ? 'integration.create' : 'integration.update', instanceId, 'ok', {
         capability_id: input.capabilityId,
-        credential_rotated: input.secret !== undefined && input.secret.length > 0,
+        credential_rotated: secret !== undefined && secret.length > 0,
       })
       this.#appendOutbox(existing === null ? 'capability.created' : 'capability.updated', {
         instance_id: instanceId,

@@ -250,8 +250,8 @@ export const BUILTIN_CAPABILITIES: readonly CapabilityDefinition[] = [
         description: '默认即可；私有部署企业按管理端给出的地址填写。',
       }),
       credentialField('机器人 Secret', {
-        placeholder: '{"version":1,"secret":"..."}',
-        description: '加密保存 {version, secret}。长连接专用密钥，与回调模式的 Token/EncodingAESKey 不同。',
+        placeholder: '粘贴机器人 Secret',
+        description: '直接粘贴机器人 Secret 即可（也支持 {version, secret}）；加密保存，不进入明文配置。',
       }),
     ],
     riskLevel: 'medium',

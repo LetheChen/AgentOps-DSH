@@ -210,3 +210,21 @@ void test('rebinds a conversation to a fresh Session when the previous one is ar
     subject.close()
   }
 })
+
+
+void test('wraps a raw WeCom aibot secret into the sealed envelope', () => {
+  const subject = makeStore()
+  try {
+    subject.saveInstance({
+      instanceId: 'wecom_bot',
+      capabilityId: 'wecom-aibot',
+      name: 'WeCom bot',
+      config: { bot_id: 'bot-1' },
+      secret: 'raw-bot-secret',
+    })
+    const runtime = subject.getChannelInstanceRuntime('wecom_bot')
+    assert.equal(runtime.secret, JSON.stringify({ version: 1, secret: 'raw-bot-secret' }))
+  } finally {
+    subject.close()
+  }
+})
