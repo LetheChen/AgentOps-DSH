@@ -956,12 +956,20 @@ export interface Config {
 ## `@deepseek-ai/dsh-experimental-browser-use-chrome-devtools-mcp`
 
 - `inject`: `browserUse` · `agents` · `tools` · `systemPrompt` · `workingDirectory`
-- `refs`: `BrowserMcpConfig` (`@deepseek-ai/dsh-experimental-browser-use-runtime/mcp`)
-- `source`: [`packages/experimental/browser-use-chrome-devtools-mcp/src/index.ts:15`](../packages/experimental/browser-use-chrome-devtools-mcp/src/index.ts)
+- `refs`: `BrowserMcpAttachConfig` (`@deepseek-ai/dsh-experimental-browser-use-runtime/mcp`) · `BrowserMcpLaunchConfig` (`@deepseek-ai/dsh-experimental-browser-use-runtime/mcp`)
+- `source`: [`packages/experimental/browser-use-chrome-devtools-mcp/src/index.ts:25`](../packages/experimental/browser-use-chrome-devtools-mcp/src/index.ts)
 
 ```ts config-catalog
 /** Fixed Chromium launch or existing-browser attachment settings. */
-export type Config = BrowserMcpConfig
+export type Config = ChromeDevToolsMcpLaunchConfig | BrowserMcpAttachConfig
+
+/** Launch settings with additional Chromium command-line arguments. */
+export interface ChromeDevToolsMcpLaunchConfig extends BrowserMcpLaunchConfig {
+  /** Chromium arguments passed to Chrome DevTools MCP, one argument per item. */
+  launchArgs: string[]
+  /** Enable the upstream experimental page screencast tools. */
+  screencast?: boolean
+}
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-experimental-browser-use-chrome-devtools-mcp -->
 
@@ -4903,6 +4911,7 @@ export interface Config {
 | `@agentops/dsh-browser` | — | [`packages/agentops/browser/src/index.ts`](../packages/agentops/browser/src/index.ts) |
 | `@agentops/dsh-bundle` | — | [`packages/agentops/bundle/src/index.ts`](../packages/agentops/bundle/src/index.ts) |
 | `@agentops/dsh-capability` | — | [`packages/agentops/capability/src/index.ts`](../packages/agentops/capability/src/index.ts) |
+| `@agentops/dsh-channel-gateway` | — | [`packages/agentops/channel-gateway/src/index.ts`](../packages/agentops/channel-gateway/src/index.ts) |
 | `@agentops/dsh-contracts` | — | [`packages/agentops/contracts/src/index.ts`](../packages/agentops/contracts/src/index.ts) |
 | `@agentops/dsh-dag` | — | [`packages/agentops/dag/src/index.ts`](../packages/agentops/dag/src/index.ts) |
 | `@agentops/dsh-db` | — | [`packages/agentops/db/src/index.ts`](../packages/agentops/db/src/index.ts) |

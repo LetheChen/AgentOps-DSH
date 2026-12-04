@@ -21,7 +21,7 @@ const profileDir = join(dshHome, 'profiles', 'web')
 const packagesDir = resolve('/app/packages/agentops')
 const linkRoot = join(profileDir, 'node_modules', '@agentops')
 
-const PACKAGES = ['browser', 'host', 'knowledge', 'dag', 'task', 'vault', 'capability',
+const PACKAGES = ['browser', 'host', 'knowledge', 'dag', 'task', 'vault', 'capability', 'channel-gateway',
   'log-collection',
   'deployment',
   'ui-capability',

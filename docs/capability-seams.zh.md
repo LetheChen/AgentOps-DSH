@@ -314,6 +314,8 @@ flowchart LR
   pkg_dag["dag"]
   pkg_capability["capability"]
   svc_capabilityRuntime["ctx.capabilityRuntime<br/>Capability runtime bindings"]
+  pkg_channel_gateway["channel-gateway"]
+  svc_channelSessions["ctx.channelSessions<br/>Channel Agent Sessions"]
   pkg_deployment["deployment"]
   svc_deployment["ctx.deployment<br/>Deployment service"]
   pkg_log_collection["log-collection"]
@@ -343,6 +345,7 @@ flowchart LR
   pkg_bash_sandbox --> svc_shell
   pkg_browser_use --> svc_browserUse
   pkg_capability --> svc_capabilityRuntime
+  pkg_channel_gateway --> svc_channelSessions
   pkg_client_connection --> svc_connection
   pkg_client_file_upload --> svc_fileUploads
   pkg_client_modules --> svc_clientModules
@@ -505,6 +508,7 @@ flowchart LR
   svc_browserUse --> pkg_experimental_browser_use_chrome_devtools_mcp
   svc_browserUse --> pkg_experimental_browser_use_playwright_mcp
   svc_browserUse --> pkg_experimental_browser_use_stagehand_native
+  svc_channelSessions --> pkg_channel_gateway
   svc_clientModules --> pkg_client_hmr
   svc_compaction --> pkg_compaction_basic
   svc_computerUse --> pkg_experimental_computer_use_cua_driver_mcp
@@ -756,6 +760,7 @@ flowchart LR
 | `ctx.workspaceLayout` | `service` | `workspace-layout` | `workspace-layout` | - | - | 解析 AgentOps 产物路径，并把执行策略收窄到它创建的 scope 目录。 |
 | `ctx.workflowCatalog` | `service` | `workflow-catalog` | `workflow-catalog` | `dag` | - | 拥有工作流定义文件：列出、读取、校验、编译与 compare-and-swap 写入。 |
 | `ctx.capabilityRuntime` | `service` | `capability` | `capability` | - | - | 解析绑定到 preset 的已启用 capability 实例，并把运行时交给 preset 作用域的工具。 |
+| `ctx.channelSessions` | `service` | `channel-gateway` | - | `channel-gateway` | - | 拥有入站机器人会话的热复用、冷恢复、新建、preset 挂载与释放；平台适配器通过它提交归一路由消息。 |
 | `ctx.deployment` | `service` | `deployment` | `deployment` | - | - | 针对已解析的 SSH capability 实例执行构建与部署流程，并记录每次发布。 |
 | `ctx.logCollection` | `service` | `log-collection` | `log-collection` | - | - | 拥有日志采集任务记录、它们的访问控制授权，以及拉取远端文件的执行记录。 |
 

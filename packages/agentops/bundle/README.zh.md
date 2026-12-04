@@ -9,7 +9,7 @@ kind: "package-bundle"
 
 ## 概述
 
-本包没有运行时 API。它的本体是 `cordis.patch.yml`：`agentops` profile 在 `dsh-base` 与 `dsh-web-app` 之上应用的补丁集。使用方读的是那个文件，不是这个模块。把补丁行放在这里，意味着增删一个 AgentOps 能力不需要改 DSH 核心包。
+本包没有运行时 API。它的本体是 `cordis.patch.yml`：`agentops` profile 在 `dsh-base` 与 `dsh-web-app` 之上应用的补丁集。使用方读的是那个文件，不是这个模块。把补丁行放在这里，意味着增删一个 AgentOps 能力不需要改 DSH 核心包。根层还挂载频道网关，用于接收飞书 WebSocket 或带签名回调以及企业微信回调，并把每个外部会话路由到一个 preset Agent Session。
 
 ## 目录
 
@@ -57,11 +57,11 @@ kind: "package-bundle"
 <a id="model-experience"></a>
 ## 模型体验
 
-无。本包为 AgentOps 界面提供路由与存储，不构造模型输入。
+本包只提供组合补丁，不构造模型上下文。
 
 #### KV 缓存影响
 
-无；本包既不构造也不发送模型请求。
+没有 bundle 自有的模型输入；挂载的频道网关沿用所选 preset 与模型路由。
 
 ## 已知限制与延期工作
 

@@ -71,6 +71,18 @@
     - id: agentops-capability
       name: '@agentops/dsh-capability'
 
+    # Inbound IM bot callbacks and durable Agent reply delivery. Public routes
+    # live below /agentops/channels/:instanceId/{feishu|wecom}; platform
+    # signatures authenticate each request independently of Web GUI sessions.
+    - id: agentops-channel-gateway
+      name: '@agentops/dsh-channel-gateway'
+      config:
+        basePath: /agentops/channels
+        maxBodyBytes: 1048576
+        outboxIntervalMs: 2000
+        outboxMaxAttempts: 5
+        outboxLeaseMs: 60000
+
     - id: agentops-log-collection
       name: '@agentops/dsh-log-collection'
     - id: agentops-deployment

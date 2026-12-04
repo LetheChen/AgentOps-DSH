@@ -312,6 +312,8 @@ flowchart LR
   pkg_dag["dag"]
   pkg_capability["capability"]
   svc_capabilityRuntime["ctx.capabilityRuntime<br/>Capability runtime bindings"]
+  pkg_channel_gateway["channel-gateway"]
+  svc_channelSessions["ctx.channelSessions<br/>Channel Agent Sessions"]
   pkg_deployment["deployment"]
   svc_deployment["ctx.deployment<br/>Deployment service"]
   pkg_log_collection["log-collection"]
@@ -341,6 +343,7 @@ flowchart LR
   pkg_bash_sandbox --> svc_shell
   pkg_browser_use --> svc_browserUse
   pkg_capability --> svc_capabilityRuntime
+  pkg_channel_gateway --> svc_channelSessions
   pkg_client_connection --> svc_connection
   pkg_client_file_upload --> svc_fileUploads
   pkg_client_modules --> svc_clientModules
@@ -503,6 +506,7 @@ flowchart LR
   svc_browserUse --> pkg_experimental_browser_use_chrome_devtools_mcp
   svc_browserUse --> pkg_experimental_browser_use_playwright_mcp
   svc_browserUse --> pkg_experimental_browser_use_stagehand_native
+  svc_channelSessions --> pkg_channel_gateway
   svc_clientModules --> pkg_client_hmr
   svc_compaction --> pkg_compaction_basic
   svc_computerUse --> pkg_experimental_computer_use_cua_driver_mcp
@@ -754,6 +758,7 @@ flowchart LR
 | `ctx.workspaceLayout` | `service` | `workspace-layout` | `workspace-layout` | - | - | Resolves AgentOps artifact paths and narrows an execution policy to the scope directory it creates. |
 | `ctx.workflowCatalog` | `service` | `workflow-catalog` | `workflow-catalog` | `dag` | - | Owns the workflow definition files: listing, reading, validation, compilation, and compare-and-swap writes. |
 | `ctx.capabilityRuntime` | `service` | `capability` | `capability` | - | - | Resolves the enabled capability instances bound to a preset and hands preset-scoped tools their runtime. |
+| `ctx.channelSessions` | `service` | `channel-gateway` | - | `channel-gateway` | - | Owns live reuse, cold resume, new creation, preset mounting, and disposal for inbound bot conversations; platform adapters submit normalized messages through it. |
 | `ctx.deployment` | `service` | `deployment` | `deployment` | - | - | Runs the build and deployment workflow against a resolved SSH capability instance and records each release. |
 | `ctx.logCollection` | `service` | `log-collection` | `log-collection` | - | - | Owns log collection task records, their access-control grants, and the pull runs that fetch remote files. |
 

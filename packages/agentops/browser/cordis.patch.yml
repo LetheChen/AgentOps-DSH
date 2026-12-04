@@ -12,3 +12,6 @@
       config:
         mode: launch
         headless: true
+        launchArgs:
+          - '--disable-features=HttpsFirstBalancedModeAutoEnable'
+        screencast: true

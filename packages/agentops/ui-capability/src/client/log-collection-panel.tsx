@@ -495,7 +495,7 @@ export function LogCollectionTab(): ReactElement {
                   <span className="ao-capability-field-label">{copy['logs.field.localSubdir']}</span>
                   <input
                     value={draft.localSubdir}
-                    placeholder="smart-approval/logs"
+                    placeholder="ai-agent-platform/logs"
                     onChange={(event) => { setDraft({ ...draft, localSubdir: event.target.value }) }}
                   />
                   <small>{copy['logs.field.localSubdirHint']}</small>

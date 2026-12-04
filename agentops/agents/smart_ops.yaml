@@ -2,7 +2,7 @@
 agent_id: smart_ops
 domain: smart_ops
 display_name: 智能运维
-description: 服务器运维、数据库管理、监控告警
+description: 基础设施运维。负责服务器状态、SSH 执行、重启、数据库迁移、日志与部署；不处理 CRM/OA 等业务系统的用户账号、密码、权限和后台配置。
 harness: codex
 # P0.18.10: T3 — ssh_exec + server_restart + db_migrate 需要执行权限
 tier: T3

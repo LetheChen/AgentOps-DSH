@@ -1,0 +1,28 @@
+# Bilingual-pair consistency record for 2026-11-29-channel-message-source.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/persistence-changes/2026-11-29-channel-message-source.md
+/:
+  en: 3d5a424ae7d7e46b
+  zh: c22a8e4a62d8cc1a
+/2026-11-29-channel-message-source:
+  en: 22dcae5e6305dcc0
+  zh: 7f242155609e08cb
+/2026-11-29-channel-message-source/summary:
+  en: 1b21acb5c7b6af51
+  zh: 3b6e347936d3dbb2
+/2026-11-29-channel-message-source/table-of-contents:
+  en: 6cf314a069ceb451
+  zh: 9adff678e9ecab3b
+/2026-11-29-channel-message-source/declaration:
+  en: 6907136f28e48c90
+  zh: 02f8298485f3d8e7
+/2026-11-29-channel-message-source/compatibility:
+  en: f8ede80473c17902
+  zh: fe47393471fe0e03
+/2026-11-29-channel-message-source/verification:
+  en: 6882bb7a140d5938
+  zh: b24789e5b44f881d
+/2026-11-29-channel-message-source/dev-note:
+  en: b75c8458928b72b9
+  zh: 003ba4e17b4b5269

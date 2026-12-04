@@ -198,6 +198,68 @@ export class CapabilityHttpApi {
           throw new CapabilityStoreError('SSH_HOST_KEY_UNREACHABLE', reason instanceof Error ? reason.message : String(reason))
         }
       }
+      if (parts[0] === 'channel-app-identities' && parts.length === 1 && method === 'POST') {
+        const body = objectBody(request.body)
+        const platform = stringField(body, 'platform')
+        if (platform !== 'feishu' && platform !== 'wecom') {
+          throw new CapabilityStoreError('CAPABILITY_CONFIG_INVALID', 'platform must be feishu or wecom')
+        }
+        const generation = body.installation_generation
+        if (generation !== undefined && (typeof generation !== 'number' || !Number.isSafeInteger(generation) || generation < 1)) {
+          throw new CapabilityStoreError('CAPABILITY_CONFIG_INVALID', 'installation_generation must be a positive integer')
+        }
+        const saved = this.#store.saveChannelAppIdentity({
+          platform,
+          externalAppId: stringField(body, 'external_app_id'),
+          channelInstanceId: stringField(body, 'channel_instance_id'),
+          ...(generation === undefined ? {} : { installationGeneration: generation }),
+        }, actor)
+        return json(201, { app_identity: saved })
+      }
+      if (parts[0] === 'bot-bindings' && parts.length === 1 && method === 'GET') {
+        return json(200, { bindings: this.#store.listBotBindings() })
+      }
+      if (parts[0] === 'bot-bindings' && parts.length === 2 && method === 'GET') {
+        const saved = this.#store.getBotBinding(parts[1] ?? '')
+        return saved === null
+          ? json(404, { error: { code: 'not_found', message: 'bot binding not found' } })
+          : json(200, { binding: saved })
+      }
+      if (parts[0] === 'bot-bindings' && parts.length === 2 && method === 'PUT') {
+        const body = objectBody(request.body)
+        const deploymentMode = stringField(body, 'deployment_mode')
+        if (deploymentMode !== 'personal' && deploymentMode !== 'trusted_group') {
+          throw new CapabilityStoreError('CAPABILITY_CONFIG_INVALID', 'deployment_mode must be personal or trusted_group')
+        }
+        const rawAllowedChatIds = body.allowed_chat_ids
+        if (rawAllowedChatIds !== undefined && (!Array.isArray(rawAllowedChatIds) || rawAllowedChatIds.some(item => typeof item !== 'string'))) {
+          throw new CapabilityStoreError('CAPABILITY_CONFIG_INVALID', 'allowed_chat_ids must be an array of strings')
+        }
+        const rawOwner = body.owner_external_user_id
+        if (rawOwner !== undefined && rawOwner !== null && typeof rawOwner !== 'string') {
+          throw new CapabilityStoreError('CAPABILITY_CONFIG_INVALID', 'owner_external_user_id must be a string or null')
+        }
+        if (body.enabled !== undefined && typeof body.enabled !== 'boolean') {
+          throw new CapabilityStoreError('CAPABILITY_CONFIG_INVALID', 'enabled must be a boolean')
+        }
+        const saved = this.#store.saveBotBinding({
+          channelInstanceId: parts[1] ?? '',
+          agentPreset: stringField(body, 'agent_preset'),
+          permissionPreset: stringField(body, 'permission_preset'),
+          workspacePath: stringField(body, 'workspace_path'),
+          deploymentMode,
+          ...(rawOwner === undefined ? {} : { ownerExternalUserId: rawOwner }),
+          ...(rawAllowedChatIds === undefined ? {} : { allowedChatIds: rawAllowedChatIds as string[] }),
+          ...(body.enabled === undefined ? {} : { enabled: body.enabled }),
+        }, actor)
+        return json(200, { binding: saved })
+      }
+      if (parts[0] === 'channel-sessions' && parts.length === 1 && method === 'GET') {
+        const channelInstanceId = request.query?.channel_instance_id?.trim() ?? ''
+        return json(200, {
+          sessions: this.#store.listChannelSessions(channelInstanceId === '' ? undefined : channelInstanceId),
+        })
+      }
       if (parts[0] === 'bindings' && parts.length === 1 && method === 'GET') {
         const agentPreset = request.query?.agent_preset?.trim() ?? ''
         if (agentPreset === '') return json(400, { error: { code: 'CAPABILITY_CONFIG_INVALID', message: 'agent_preset is required' } })

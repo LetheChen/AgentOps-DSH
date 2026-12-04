@@ -961,6 +961,14 @@ const SERVICE_ROLES: ServiceRole[] = [
     note: 'Resolves the enabled capability instances bound to a preset and hands preset-scoped tools their runtime.',
   },
   {
+    key: 'channelSessions',
+    pkg: 'channel-gateway',
+    title: 'Channel Agent Sessions',
+    mode: 'service',
+    consumers: ['channel-gateway'],
+    note: 'Owns live reuse, cold resume, new creation, preset mounting, and disposal for inbound bot conversations; platform adapters submit normalized messages through it.',
+  },
+  {
     key: 'deployment',
     pkg: 'deployment',
     title: 'Deployment service',

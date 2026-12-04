@@ -34,6 +34,14 @@
 
     - id: agentops-capability
       name: /app/packages/agentops/capability/lib/index.js
+    - id: agentops-channel-gateway
+      name: /app/packages/agentops/channel-gateway/lib/index.js
+      config:
+        basePath: /agentops/channels
+        maxBodyBytes: 1048576
+        outboxIntervalMs: 2000
+        outboxMaxAttempts: 5
+        outboxLeaseMs: 60000
     - id: agentops-log-collection
       name: '/app/packages/agentops/log-collection/lib/index.js'
     - id: agentops-deployment

@@ -622,10 +622,47 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         returns: 'configured state plus enabled runtime instances.',
       },
       {
+        signature: 'resolveChannelInstance(instanceId: string): ChannelInstanceRuntime',
+        description: 'Resolve one inbound bot instance for the authenticated channel gateway.',
+        parameters: [{ name: 'instanceId', description: 'channel capability instance id.' }],
+        returns: 'enabled configuration and decrypted credential envelope.',
+      },
+      {
         signature: 'resolve(agentPreset: string, capabilityId: string, requestedInstanceId?: string): CapabilityRuntime',
         description: 'Resolve one authorized runtime instance.',
         parameters: [{ name: 'agentPreset', description: 'preset bound to the executing Agent.' }, { name: 'capabilityId', description: 'capability family requested by the tool.' }, { name: 'requestedInstanceId', description: 'optional explicit instance id or alias.' }],
         returns: 'the authorized instance and its opened credential.',
+      },
+    ],
+  },
+  {
+    key: 'channelSessions',
+    summary: 'Root-owned channel session service shared by platform adapters.',
+    description: 'Root-owned channel session service shared by platform adapters.',
+    methods: [
+      {
+        signature: 'async ensure(input: ChannelSessionEnsureInput): Promise<Agent>',
+        description: 'Resolve a live Agent, resume a cold Session, or create a new Session.',
+        parameters: [{ name: 'input', description: 'channel binding, workspace and Agent composition.' }],
+        returns: 'the live Agent that owns the channel conversation.',
+      },
+      {
+        signature: 'isArchived(sessionId: string): boolean',
+        description: 'Whether the Workspace archive owns this Session.',
+        parameters: [{ name: 'sessionId', description: 'Session bound to the external conversation.' }],
+        returns: 'true when the Session is archived.',
+      },
+      {
+        signature: 'async submit(input: ChannelSubmissionInput): Promise<Agent>',
+        description: 'Submit one normalized channel text as the next Agent turn.',
+        parameters: [{ name: 'input', description: 'channel, inbound delivery, workspace and message text.' }],
+        returns: 'the Agent that accepted the message.',
+      },
+      {
+        signature: 'async dispose(): Promise<void>',
+        description: 'Stop and drain every Agent handle owned by this bridge.',
+        parameters: [],
+        returns: 'completion after all owned handles settle.',
       },
     ],
   },
@@ -5424,10 +5461,6 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface ButtonProps {\n    readonly label: string;\n    readonly hotkey?: string | undefined;\n    readonly disabled?: boolean | undefined;\n    readonly onPress?: (() => unknown) | undefined;\n}',
   },
   {
-    name: 'CapabilityBinding',
-    declaration: 'export interface CapabilityBinding {\n    readonly agentPreset: string;\n    readonly capabilityId: string;\n    readonly instanceId: string;\n    readonly enabled: boolean;\n    readonly createdAt: string;\n    readonly updatedAt: string;\n}',
-  },
-  {
     name: 'CapabilityConfigField',
     declaration: 'export interface CapabilityConfigField {\n    readonly key: string;\n    readonly type: \'string\' | \'number\' | \'boolean\' | \'array\' | \'select\';\n    readonly label: string;\n    readonly required: boolean;\n    readonly placeholder?: string;\n    readonly description?: string;\n    readonly options?: readonly string[];\n    readonly default?: unknown;\n}',
   },
@@ -5441,7 +5474,7 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'CapabilityStore',
-    declaration: 'export class CapabilityStore {\n    constructor(path: string, key: MasterKey = loadCapabilityMasterKey());\n    close(): void;\n    listCapabilities(): CapabilityDefinition[];\n    readMeta(key: string): string | null;\n    writeMeta(key: string, value: string): void;\n    importLegacyConnections(connections: readonly {\n        readonly id: string;\n        readonly kind: \'database\' | \'server\';\n        readonly name: string;\n        readonly driver: string;\n        readonly host: string;\n        readonly port: number | null;\n        readonly username: string;\n        readonly defaultDatabase: string | null;\n        readonly enabled: boolean;\n        readonly secret: string | null;\n    }[], actor: string = \'migration\'): number;\n    listTools(capabilityId?: string): CapabilityToolView[];\n    getCapability(capabilityId: string): CapabilityDefinition | null;\n    listInstances(capabilityId?: string): IntegrationInstanceView[];\n    getInstance(instanceId: string): IntegrationInstanceView | null;\n    saveInstance(input: InstanceInput, actor: string = \'owner\'): IntegrationInstanceView;\n    deleteInstance(instanceId: string, actor: string = \'owner\'): boolean;\n    resolveInstanceRuntime(instanceId: string): CapabilityRuntime | null;\n    recordTest(instanceId: string, ok: boolean, error: string | null, actor: string = \'owner\'): IntegrationInstanceView | null;\n    listBindings(agentPreset: string): CapabilityBinding[];\n    replaceBindings(agentPreset: string, bindings: readonly {\n        capabi /* …truncated — full shape in source */',
+    declaration: 'export class CapabilityStore {\n    constructor(path: string, key: MasterKey = loadCapabilityMasterKey());\n    close(): void;\n    listCapabilities(): CapabilityDefinition[];\n    readMeta(key: string): string | null;\n    writeMeta(key: string, value: string): void;\n    importLegacyConnections(connections: readonly {\n        readonly id: string;\n        readonly kind: \'database\' | \'server\';\n        readonly name: string;\n        readonly driver: string;\n        readonly host: string;\n        readonly port: number | null;\n        readonly username: string;\n        readonly defaultDatabase: string | null;\n        readonly enabled: boolean;\n        readonly secret: string | null;\n    }[], actor: string = \'migration\'): number;\n    listTools(capabilityId?: string): CapabilityToolView[];\n    getCapability(capabilityId: string): CapabilityDefinition | null;\n    listInstances(capabilityId?: string): IntegrationInstanceView[];\n    getChannelInstanceRuntime(instanceId: string): ChannelInstanceRuntime;\n    getInstance(instanceId: string): IntegrationInstanceView | null;\n    saveInstance(input: InstanceInput, actor: string = \'owner\'): IntegrationInstanceView;\n    deleteInstance(instanceId: string, actor: string = \'owner\'): boolean;\n    resolveInstanceRuntime(instanceId: string): CapabilityRuntime | null;\n    recordTest(instanceId: string, ok: boolean, error: string | null, actor: string = \'owner\'): IntegrationInstanceView | null;\n    saveChannelAppIdentity(input: ChannelAppIdentityInput, ac /* …truncated — full shape in source */',
   },
   {
     name: 'CapabilityToolResolution',
@@ -5453,7 +5486,7 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'CapabilityTransport',
-    declaration: 'export type CapabilityTransport = \'rest\' | \'mcp\' | \'cli\' | \'webhook\' | \'oauth\' | \'skill\';',
+    declaration: 'export type CapabilityTransport = \'rest\' | \'mcp\' | \'cli\' | \'webhook\' | \'oauth\' | \'skill\' | \'browser\' | \'websocket\';',
   },
   {
     name: 'CatalogEntry',
@@ -5470,6 +5503,46 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'ChangeResult',
     declaration: 'export interface ChangeResult {\n    changed: boolean;\n    application: \'applied\' | \'restart-required\' | \'overridden\' | \'failed\' | \'cancelled\';\n    restartReason?: RestartReason;\n    stage: \'install\' | \'enable\' | \'remove\';\n    target: string;\n    enabled?: boolean;\n    error?: ManagementError;\n    warnings?: string[];\n    packageResult?: PackageResult;\n    bundle?: string;\n    version?: string;\n    pendingBuilds?: string[];\n    approvedBuilds?: string[];\n    registries?: Registry[];\n    failedAt?: \'registry\' | \'spec-host\';\n}',
+  },
+  {
+    name: 'ChannelAppIdentityInput',
+    declaration: 'export interface ChannelAppIdentityInput {\n    readonly platform: ChannelPlatform;\n    readonly externalAppId: string;\n    readonly channelInstanceId: string;\n    readonly installationGeneration?: number;\n}',
+  },
+  {
+    name: 'ChannelCapabilityId',
+    declaration: 'export type ChannelCapabilityId = \'feishu-im\' | \'wecom-app\' | \'wecom-aibot\';',
+  },
+  {
+    name: 'ChannelInbound',
+    declaration: 'export interface ChannelInbound {\n    readonly id: string;\n    readonly channelInstanceId: string;\n    readonly platformEventId: string;\n    readonly platformMessageId: string;\n    readonly externalChatId: string;\n    readonly externalThreadId: string;\n    readonly externalUserId: string;\n    readonly source: Readonly<Record<string, unknown>>;\n    readonly status: ChannelInboundStatus;\n    readonly createdAt: string;\n    readonly updatedAt: string;\n}',
+  },
+  {
+    name: 'ChannelInboundStatus',
+    declaration: 'export type ChannelInboundStatus = \'received\' | \'processing\' | \'done\' | \'failed\';',
+  },
+  {
+    name: 'ChannelInstanceRuntime',
+    declaration: 'export interface ChannelInstanceRuntime {\n    readonly instanceId: string;\n    readonly capabilityId: ChannelCapabilityId;\n    readonly name: string;\n    readonly config: Readonly<Record<string, unknown>>;\n    readonly secret: string | null;\n    readonly credentialGeneration: string;\n}',
+  },
+  {
+    name: 'ChannelPlatform',
+    declaration: 'export type ChannelPlatform = \'feishu\' | \'wecom\';',
+  },
+  {
+    name: 'ChannelSession',
+    declaration: 'export interface ChannelSession {\n    readonly id: string;\n    readonly channelInstanceId: string;\n    readonly platform: ChannelPlatform;\n    readonly externalChatId: string;\n    readonly externalThreadId: string;\n    readonly externalConversationKey: string;\n    readonly sessionId: string;\n    readonly agentPresetSnapshot: string;\n    readonly title: string | null;\n    readonly status: ChannelSessionStatus;\n    readonly lastActiveAt: string;\n    readonly createdAt: string;\n    readonly updatedAt: string;\n}',
+  },
+  {
+    name: 'ChannelSessionEnsureInput',
+    declaration: 'export interface ChannelSessionEnsureInput {\n    readonly channel: ChannelSession;\n    readonly workspacePath: string;\n    readonly title: string;\n    readonly permissionPreset: string;\n    readonly agentOptions?: AgentOptions;\n}',
+  },
+  {
+    name: 'ChannelSessionStatus',
+    declaration: 'export type ChannelSessionStatus = \'creating\' | \'ready\' | \'archived\' | \'error\';',
+  },
+  {
+    name: 'ChannelSubmissionInput',
+    declaration: 'export interface ChannelSubmissionInput extends ChannelSessionEnsureInput {\n    readonly inbound: ChannelInbound;\n    readonly text: string;\n}',
   },
   {
     name: 'ClaimedRelease',

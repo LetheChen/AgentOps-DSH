@@ -21,6 +21,37 @@ it('resolves the installed DevTools CLI and explicitly selects isolated headed o
   expect('default' in Provider).toBe(false)
 })
 
+it('forwards supplemental Chromium launch arguments through the upstream CLI', () => {
+  Provider.apply(new Context(), Provider.Config({
+    mode: 'launch',
+    launchArgs: ['--disable-features=HttpsFirstBalancedModeAutoEnable', '--lang=zh-CN'],
+  }))
+  const options = vi.mocked(mountSessionMcp).mock.calls[0]![1]
+  expect(options.args.slice(1)).toEqual([
+    '--no-usage-statistics',
+    '--isolated',
+    '--headless=true',
+    '--chrome-arg=--disable-features=HttpsFirstBalancedModeAutoEnable',
+    '--chrome-arg=--lang=zh-CN',
+  ])
+})
+
+it('enables the upstream screencast tools only when requested', () => {
+  Provider.apply(new Context(), Provider.Config({ mode: 'launch', screencast: true }))
+  expect(vi.mocked(mountSessionMcp).mock.calls[0]![1].args.slice(1)).toEqual([
+    '--no-usage-statistics',
+    '--isolated',
+    '--headless=true',
+    '--experimental-screencast',
+  ])
+  Provider.apply(new Context(), Provider.Config({ mode: 'launch', screencast: false }))
+  expect(vi.mocked(mountSessionMcp).mock.calls[1]![1].args.filter(arg => arg === '--experimental-screencast')).toEqual([])
+})
+
+it('rejects empty Chromium launch arguments during configuration', () => {
+  expect(() => Provider.Config({ mode: 'launch', launchArgs: [''] })).toThrow()
+})
+
 it.each([
   ['http://127.0.0.1:9222', '--browser-url'],
   ['wss://browser.example/devtools/browser/id', '--ws-endpoint'],

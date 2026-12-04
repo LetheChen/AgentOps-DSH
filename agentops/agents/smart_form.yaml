@@ -2,6 +2,7 @@
 agent_id: smart_form
 tier: T2
 domain: smart_form
+delegable: false
 display_name: 智能填单
 description: OA 表单填写、提交、校验
 harness: local_llm

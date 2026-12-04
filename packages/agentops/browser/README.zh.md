@@ -42,7 +42,7 @@ dsh:
 
 ### 你得到什么
 
-默认 provider 为每个活动 Agent 启动一个隔离的无头 Chromium，模型工具名为 `mcp__chrome-devtools-mcp__*`。provider 选择和启动模式属于 profile，不属于 AgentOps 能力实例。
+默认 provider 为每个活动 Agent 启动一个隔离的无头 Chromium，模型工具名为 `mcp__chrome-devtools-mcp__*`。启动配置仅为这个隔离浏览器关闭 Chrome 的均衡 HTTPS 优先自动升级，以便仅支持 HTTP 的内网系统能够加载；HSTS 和机器策略仍然生效。配置还开放上游实验性 `screencast_start` / `screencast_stop`，可用 `ffmpeg` 录制页面。provider 选择和启动模式属于 profile，不属于 AgentOps 能力实例。
 
 -----
 

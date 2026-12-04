@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-This package carries no runtime API. Its substance is `cordis.patch.yml`, the patch set an `agentops` profile applies on top of `dsh-base` and `dsh-web-app`. Consumers read that file, not this module. Keeping the patch rows here means one AgentOps capability can be added or removed without touching DSH core packages.
+This package carries no runtime API. Its substance is `cordis.patch.yml`, the patch set an `agentops` profile applies on top of `dsh-base` and `dsh-web-app`. Consumers read that file, not this module. Keeping the patch rows here means one AgentOps capability can be added or removed without touching DSH core packages. The root layer also mounts the channel gateway that accepts Feishu WebSocket or signed callback ingress plus WeCom callbacks, and routes each external conversation to one preset Agent Session.
 
 ## Table of Contents
 
@@ -57,11 +57,11 @@ Use it when assembling an AgentOps profile or auditing which plugins a deploymen
 <a id="model-experience"></a>
 ## Model Experience
 
-None, as this package exposes routes and storage for the AgentOps screens without constructing model input.
+None, as the bundle supplies composition rows rather than model context.
 
 #### KV Cache effect
 
-None; this package neither constructs nor sends model requests.
+No bundle-owned model input. The mounted channel gateway relies on the selected preset and model route unchanged.
 
 ## Known Limitations and Deferred Work
 

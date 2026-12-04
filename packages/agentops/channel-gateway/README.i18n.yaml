@@ -1,0 +1,37 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/agentops/channel-gateway/README.md
+/:
+  en: f404ec9e81fbb348
+  zh: c6dc927d2d5feb4b
+/agentops-dsh-channel-gateway:
+  en: 0c166b496a8fec8a
+  zh: d69889df1730b5f9
+/agentops-dsh-channel-gateway/summary:
+  en: e8debfa7124db361
+  zh: 46951e8d47f83168
+/agentops-dsh-channel-gateway/table-of-contents:
+  en: d152484eb41ac6b4
+  zh: 70cecffc6351dc62
+/agentops-dsh-channel-gateway/use-this-package:
+  en: f894f03184b6fe02
+  zh: 2f3ccf28ce34c423
+/agentops-dsh-channel-gateway/understand-the-implementation:
+  en: 808bf872bfde8e9b
+  zh: 1e3ccf3d99a1cf97
+/agentops-dsh-channel-gateway/further-exploration:
+  en: a9a00eb8104ef868
+  zh: ae1a8fac4278e167
+/agentops-dsh-channel-gateway/model-experience:
+  en: a2cb287955db2c51
+  zh: 7eb667575ad3d995
+/agentops-dsh-channel-gateway/model-experience/kv-cache-effect:
+  en: 4e61b3a43395f53e
+  zh: 8cbe615515761615
+/agentops-dsh-channel-gateway/known-limitations-and-deferred-work:
+  en: 7770713c133f9cf6
+  zh: e106deed37ffd536
+/agentops-dsh-channel-gateway/known-limitations-and-deferred-work/dev-note:
+  en: e67f633dc6fe7773
+  zh: 8ec3e73528ddb1a6

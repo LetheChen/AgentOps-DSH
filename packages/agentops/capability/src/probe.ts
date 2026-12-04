@@ -164,6 +164,40 @@ async function probeFeishuDocs(
   }
 }
 
+async function probeAccountHost(
+  runtime: CapabilityRuntime,
+  timeoutMs: number,
+  started: number,
+): Promise<CapabilityProbeResult> {
+  const loginUrl = text(runtime.config.login_url)
+  if (loginUrl === '') throw new Error('账号托管实例缺少登录地址')
+  if ((runtime.secret ?? '') === '') throw new Error('账号托管实例缺少加密密码')
+  const controller = new AbortController()
+  const timer = setTimeout(() => { controller.abort() }, timeoutMs)
+  let response: Response
+  try {
+    response = await fetch(loginUrl, {
+      method: 'GET',
+      redirect: 'follow',
+      credentials: 'omit',
+      cache: 'no-store',
+      signal: controller.signal,
+    })
+  } catch (reason) {
+    if (controller.signal.aborted) throw new Error(`登录地址请求超时（${timeoutMs}ms）`)
+    throw new Error(`登录地址不可达：${reason instanceof Error ? reason.message : String(reason)}`)
+  } finally {
+    clearTimeout(timer)
+  }
+  if (!response.ok) {
+    return { ok: false, detail: `登录地址返回 ${response.status}`, elapsedMs: Date.now() - started }
+  }
+  return {
+    ok: true,
+    detail: `登录地址可访问（HTTP ${response.status}）；密码已配置。网页账号测试不会提交登录表单。`,
+    elapsedMs: Date.now() - started,
+  }
+}
 async function probeOa(runtime: CapabilityRuntime, timeoutMs: number, started: number): Promise<CapabilityProbeResult> {
   const subject = resolveOaSubject(runtime)
   const target = buildAffairRequest('pending', subject)
@@ -209,6 +243,9 @@ export async function probeCapabilityInstance(
     }
     if (runtime.capabilityId === 'feishu-bot' || runtime.capabilityId === 'wecom') {
       return probeWebhook(runtime)
+    }
+    if (runtime.capabilityId === 'account-host') {
+      return await probeAccountHost(runtime, timeoutMs, started)
     }
     if (runtime.capabilityId === 'oa') {
       return await probeOa(runtime, timeoutMs, started)

@@ -44,7 +44,7 @@ The reconcile step activates this layer only because `package.json` declares the
 
 ### What you get
 
-The default provider launches an isolated headless Chromium for each live Agent. Its MCP tools are named `mcp__chrome-devtools-mcp__*`. Provider selection and launch mode belong to the profile, not an AgentOps capability instance.
+The default provider launches an isolated headless Chromium for each live Agent. Its MCP tools are named `mcp__chrome-devtools-mcp__*`. The launch configuration disables Chrome's balanced HTTPS-first auto-upgrade for this isolated browser so HTTP-only intranet systems can load; HSTS and machine policy still apply. It also exposes the upstream experimental `screencast_start` / `screencast_stop` tools for recording the browser page with `ffmpeg`. Provider selection and launch mode belong to the profile, not an AgentOps capability instance.
 
 -----
 

@@ -14,14 +14,33 @@ import { DatabaseSync, type SQLOutputValue } from 'node:sqlite'
 import { BUILTIN_CAPABILITIES, listCapabilityTools } from './catalog.ts'
 import { openCapabilitySecret, sealCapabilitySecret, loadCapabilityMasterKey } from './crypto.ts'
 import { CapabilityError } from './errors.ts'
-import { createCapabilitySchema, assertCapabilitySchema, readSchemaVersion, SCHEMA_VERSION } from './schema.ts'
-import { assertConfigShape, validateInstanceConfig } from './validation.ts'
+import { createCapabilitySchema, migrateCapabilitySchema, assertCapabilitySchema, readSchemaVersion, SCHEMA_VERSION } from './schema.ts'
+import { assertConfigShape, validateCapabilitySecret, validateInstanceConfig } from './validation.ts'
 import type { MasterKey } from '@agentops/dsh-vault/src/crypto.ts'
 import type {
+  BotBinding,
+  BotBindingInput,
   CapabilityBinding,
   CapabilityDefinition,
   CapabilityRuntime,
   CapabilityToolView,
+  ChannelAppIdentity,
+  ChannelAppIdentityInput,
+  ChannelInbound,
+  ChannelInboundInput,
+  ChannelInboundInsertResult,
+  ChannelInboundStatus,
+  ChannelInstanceRuntime,
+  ChannelOutbox,
+  ChannelOutboxInput,
+  ChannelOutboxStatus,
+  ChannelPlatform,
+  ChannelSession,
+  ChannelSessionInput,
+  ChannelSessionStatus,
+  ChannelTurn,
+  ChannelTurnInput,
+  ChannelTurnStatus,
   InstanceInput,
   IntegrationInstanceView,
 } from './types.ts'
@@ -69,7 +88,104 @@ interface BindingRow extends Record<string, SQLOutputValue> {
   updated_at: string
 }
 
+interface ChannelAppIdentityRow extends Record<string, SQLOutputValue> {
+  platform: string
+  external_app_id: string
+  channel_instance_id: string
+  installation_generation: number
+  created_at: string
+  updated_at: string
+}
+
+interface BotBindingRow extends Record<string, SQLOutputValue> {
+  channel_instance_id: string
+  agent_preset: string
+  permission_preset: string
+  workspace_path: string
+  deployment_mode: string
+  owner_external_user_id: string | null
+  allowed_chat_ids_json: string
+  enabled: number
+  created_at: string
+  updated_at: string
+}
+
+interface ChannelSessionRow extends Record<string, SQLOutputValue> {
+  id: string
+  channel_instance_id: string
+  platform: string
+  external_chat_id: string
+  external_thread_id: string
+  external_conversation_key: string
+  session_id: string
+  agent_preset_snapshot: string
+  title: string | null
+  status: string
+  last_active_at: string
+  created_at: string
+  updated_at: string
+}
+
+interface ChannelInboundRow extends Record<string, SQLOutputValue> {
+  id: string
+  channel_instance_id: string
+  platform_event_id: string
+  platform_message_id: string
+  external_chat_id: string
+  external_thread_id: string
+  external_user_id: string
+  source_json: string
+  status: string
+  created_at: string
+  updated_at: string
+}
+
+interface ChannelTurnRow extends Record<string, SQLOutputValue> {
+  id: string
+  inbound_id: string
+  session_id: string
+  turn: number
+  status: string
+  created_at: string
+  completed_at: string | null
+}
+
+interface ChannelOutboxRow extends Record<string, SQLOutputValue> {
+  id: string
+  inbound_id: string
+  session_id: string
+  turn: number
+  reply_key: string
+  platform_message_id: string
+  reply_kind: string
+  payload_json: string
+  status: string
+  attempt_count: number
+  next_attempt_at: string
+  lease_until: string | null
+  last_error: string | null
+  created_at: string
+  updated_at: string
+  sent_at: string | null
+}
+
 /** One mutation is rejected before any row changes. */
+/**
+ * Wrap a raw WeCom aibot secret into the sealed envelope the adapter expects.
+ * Operators can paste either the bare Secret or a full {version, secret} JSON.
+ * @param capabilityId - capability receiving the credential.
+ * @param secret - operator-entered credential.
+ * @returns the enveloped secret, or the input unchanged for other capabilities.
+ */
+function normalizeInstanceSecret(capabilityId: string, secret: string | undefined): string | undefined {
+  if (secret === undefined || secret.trim() === '') return secret
+  if (capabilityId !== 'wecom-aibot') return secret
+  const trimmed = secret.trim()
+  if (trimmed.startsWith('{')) return trimmed
+  return JSON.stringify({ version: 1, secret: trimmed })
+}
+
+/** Stable capability-store failure carrying its public error code. */
 export class CapabilityStoreError extends Error {
   /**
    * @param code - stable error code.
@@ -152,6 +268,119 @@ function binding(row: BindingRow): CapabilityBinding {
   }
 }
 
+function channelPlatform(value: string): ChannelPlatform {
+  return value === 'wecom' ? 'wecom' : 'feishu'
+}
+
+function channelSessionStatus(value: string): ChannelSessionStatus {
+  return value === 'creating' || value === 'archived' || value === 'error' ? value : 'ready'
+}
+
+function channelInboundStatus(value: string): ChannelInboundStatus {
+  return value === 'processing' || value === 'done' || value === 'failed' ? value : 'received'
+}
+
+function channelTurnStatus(value: string): ChannelTurnStatus {
+  return value === 'completed' || value === 'failed' ? value : 'open'
+}
+
+function channelOutboxStatus(value: string): ChannelOutboxStatus {
+  return value === 'sending' || value === 'sent' || value === 'failed' || value === 'dead' ? value : 'pending'
+}
+
+function appIdentity(row: ChannelAppIdentityRow): ChannelAppIdentity {
+  return {
+    platform: channelPlatform(row.platform),
+    externalAppId: row.external_app_id,
+    channelInstanceId: row.channel_instance_id,
+    installationGeneration: row.installation_generation,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  }
+}
+
+function botBinding(row: BotBindingRow): BotBinding {
+  return {
+    channelInstanceId: row.channel_instance_id,
+    agentPreset: row.agent_preset,
+    permissionPreset: row.permission_preset,
+    workspacePath: row.workspace_path,
+    deploymentMode: row.deployment_mode === 'trusted_group' ? 'trusted_group' : 'personal',
+    ownerExternalUserId: row.owner_external_user_id,
+    allowedChatIds: parseJsonArray(row.allowed_chat_ids_json).filter((item): item is string => typeof item === 'string'),
+    enabled: row.enabled === 1,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  }
+}
+
+function channelSession(row: ChannelSessionRow): ChannelSession {
+  return {
+    id: row.id,
+    channelInstanceId: row.channel_instance_id,
+    platform: channelPlatform(row.platform),
+    externalChatId: row.external_chat_id,
+    externalThreadId: row.external_thread_id,
+    externalConversationKey: row.external_conversation_key,
+    sessionId: row.session_id,
+    agentPresetSnapshot: row.agent_preset_snapshot,
+    title: row.title ?? null,
+    status: channelSessionStatus(row.status),
+    lastActiveAt: row.last_active_at,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  }
+}
+
+function channelInbound(row: ChannelInboundRow): ChannelInbound {
+  return {
+    id: row.id,
+    channelInstanceId: row.channel_instance_id,
+    platformEventId: row.platform_event_id,
+    platformMessageId: row.platform_message_id,
+    externalChatId: row.external_chat_id,
+    externalThreadId: row.external_thread_id,
+    externalUserId: row.external_user_id,
+    source: parseJsonObject(row.source_json),
+    status: channelInboundStatus(row.status),
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  }
+}
+
+function channelTurn(row: ChannelTurnRow): ChannelTurn {
+  return {
+    id: row.id,
+    inboundId: row.inbound_id,
+    sessionId: row.session_id,
+    turn: row.turn,
+    status: channelTurnStatus(row.status),
+    createdAt: row.created_at,
+    completedAt: row.completed_at,
+  }
+}
+
+function channelOutbox(row: ChannelOutboxRow): ChannelOutbox {
+  return {
+    id: row.id,
+    inboundId: row.inbound_id,
+    sessionId: row.session_id,
+    turn: row.turn,
+    replyKey: row.reply_key,
+    platformMessageId: row.platform_message_id,
+    replyKind: row.reply_kind,
+    payload: parseJsonObject(row.payload_json),
+    status: channelOutboxStatus(row.status),
+    attemptCount: row.attempt_count,
+    nextAttemptAt: row.next_attempt_at,
+    leaseUntil: row.lease_until,
+    lastError: row.last_error,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    sentAt: row.sent_at,
+  }
+}
+
 /** SQLite-backed capability repository. */
 export class CapabilityStore {
   readonly #db: DatabaseSync
@@ -167,25 +396,25 @@ export class CapabilityStore {
     this.#db.exec('PRAGMA foreign_keys = ON')
     this.#key = key
     const version = readSchemaVersion(this.#db)
-    if (version === 0) {
-      this.#db.exec('BEGIN IMMEDIATE')
-      try {
-        createCapabilitySchema(this.#db)
-        this.#seed(this.#db)
-        this.#db.exec('COMMIT')
-      } catch (error) {
-        this.#db.exec('ROLLBACK')
-        this.#db.close()
-        throw error
+    try {
+      if (version === 0) {
+        this.#transaction(() => {
+          createCapabilitySchema(this.#db)
+          this.#seed(this.#db)
+        })
+      } else if (version !== SCHEMA_VERSION) {
+        this.#transaction(() => {
+          migrateCapabilitySchema(this.#db, version)
+          this.#db.prepare(
+            'INSERT INTO capability_meta(key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
+          ).run('schema_version', String(SCHEMA_VERSION))
+        })
       }
-    } else {
-      try {
-        assertCapabilitySchema(this.#db)
-        this.#syncDefinitions()
-      } catch (error) {
-        this.#db.close()
-        throw error
-      }
+      assertCapabilitySchema(this.#db)
+      this.#syncDefinitions()
+    } catch (error) {
+      this.#db.close()
+      throw error
     }
   }
 
@@ -312,6 +541,42 @@ export class CapabilityStore {
   }
 
   /**
+   * Read decrypted runtime data for one inbound bot instance.
+   *
+   * This host-only path does not consult Agent capability bindings: ingress
+   * authenticates the platform application first, then routes through the
+   * separate bot binding.
+   * @param instanceId - channel capability instance id.
+   * @returns the enabled bot instance and its decrypted credential envelope.
+   */
+  getChannelInstanceRuntime(instanceId: string): ChannelInstanceRuntime {
+    const row = this.#db.prepare('SELECT * FROM capability_instances WHERE instance_id = ?').get(instanceId) as InstanceRow | undefined
+    if (row === undefined || (row.capability_id !== 'feishu-im' && row.capability_id !== 'wecom-app' && row.capability_id !== 'wecom-aibot')) {
+      throw new CapabilityError('CAPABILITY_INSTANCE_UNAVAILABLE', `channel instance ${instanceId} is not a bot instance`)
+    }
+    if (row.status !== 'enabled') {
+      throw new CapabilityError('CAPABILITY_INSTANCE_UNAVAILABLE', `channel instance ${instanceId} is not enabled`)
+    }
+    if (row.credential_cipher === null) {
+      throw new CapabilityError('CREDENTIAL_UNAVAILABLE', `channel instance ${instanceId} has no credential`)
+    }
+    let secret: string
+    try {
+      secret = openCapabilitySecret(this.#key, row.instance_id, row.credential_cipher)
+    } catch {
+      throw new CapabilityError('CREDENTIAL_DECRYPT_FAILED', `credential for ${instanceId} cannot be decrypted`)
+    }
+    return {
+      instanceId: row.instance_id,
+      capabilityId: row.capability_id,
+      name: row.name,
+      config: parseJsonObject(row.config_json),
+      secret,
+      credentialGeneration: row.credential_updated_at ?? row.updated_at,
+    }
+  }
+
+  /**
    * Read one instance without exposing its credential cipher.
    * @param instanceId - stable instance id.
    * @returns the projected instance, or null.
@@ -340,10 +605,12 @@ export class CapabilityStore {
     if (input.name.trim() === '') {
       throw new CapabilityStoreError('CAPABILITY_CONFIG_INVALID', 'instance name is required')
     }
+    const secret = normalizeInstanceSecret(input.capabilityId, input.secret)
     // Reject a malformed connector before the transaction opens, so an
     // operator sees which field is wrong instead of a later send-time failure.
     assertConfigShape(capability, input.config)
     const config = validateInstanceConfig(capability, input.config)
+    validateCapabilitySecret(input.capabilityId, secret, config)
     const instanceId = input.instanceId?.trim() || `int_${randomUUID().replaceAll('-', '')}`
     const existing = this.getInstance(instanceId)
     const at = now()
@@ -359,8 +626,8 @@ export class CapabilityStore {
           input.name.trim(),
           JSON.stringify(config),
           JSON.stringify(input.accessPolicy ?? {}),
-          input.secret === undefined || input.secret.length === 0 ? null : sealCapabilitySecret(this.#key, instanceId, input.secret),
-          input.secret === undefined || input.secret.length === 0 ? null : at,
+          secret === undefined || secret.length === 0 ? null : sealCapabilitySecret(this.#key, instanceId, secret),
+          secret === undefined || secret.length === 0 ? null : at,
           input.status ?? 'enabled',
           actor,
           actor,
@@ -368,8 +635,8 @@ export class CapabilityStore {
           at,
         )
       } else {
-        const secretClause = input.secret !== undefined && input.secret.length > 0
-          ? { cipher: sealCapabilitySecret(this.#key, instanceId, input.secret), at }
+        const secretClause = secret !== undefined && secret.length > 0
+          ? { cipher: sealCapabilitySecret(this.#key, instanceId, secret), at }
           : { cipher: null, at: null }
         this.#db.prepare(
           'UPDATE capability_instances SET capability_id = ?, name = ?, config_json = ?, access_policy_json = ?, ' +
@@ -390,7 +657,7 @@ export class CapabilityStore {
       }
       this.#appendAudit(actor, existing === null ? 'integration.create' : 'integration.update', instanceId, 'ok', {
         capability_id: input.capabilityId,
-        credential_rotated: input.secret !== undefined && input.secret.length > 0,
+        credential_rotated: secret !== undefined && secret.length > 0,
       })
       this.#appendOutbox(existing === null ? 'capability.created' : 'capability.updated', {
         instance_id: instanceId,
@@ -473,6 +740,504 @@ export class CapabilityStore {
     })
   }
 
+  /**
+   * Register or refresh one platform application identity.
+   * @param input - platform, external app id, channel instance and generation.
+   * @param actor - authenticated owner id used in audit.
+   * @returns the saved identity.
+   */
+  saveChannelAppIdentity(input: ChannelAppIdentityInput, actor: string = 'owner'): ChannelAppIdentity {
+    const instance = this.getInstance(input.channelInstanceId)
+    if (instance === null) throw new CapabilityStoreError('CAPABILITY_INSTANCE_MISMATCH', `channel instance ${input.channelInstanceId} is missing`)
+    const expectedCapability = input.platform === 'feishu' ? ['feishu-im'] : ['wecom-app', 'wecom-aibot']
+    if (!expectedCapability.includes(instance.capabilityId)) {
+      throw new CapabilityStoreError('CAPABILITY_INSTANCE_MISMATCH',`instance ${input.channelInstanceId} is not a ${expectedCapability.join(' / ')} instance`)
+    }
+    const externalAppId = input.externalAppId.trim()
+    if (externalAppId === '') throw new CapabilityStoreError('CAPABILITY_CONFIG_INVALID', 'external app id is required')
+    const generation = input.installationGeneration ?? 1
+    if (!Number.isSafeInteger(generation) || generation < 1) {
+      throw new CapabilityStoreError('CAPABILITY_CONFIG_INVALID', 'installation generation must be a positive integer')
+    }
+    const at = now()
+    this.#transaction(() => {
+      const current = this.#db.prepare(
+        'SELECT * FROM channel_app_identities WHERE channel_instance_id = ?',
+      ).get(input.channelInstanceId) as ChannelAppIdentityRow | undefined
+      if (current !== undefined && (current.platform !== input.platform || current.external_app_id !== externalAppId)) {
+        throw new CapabilityStoreError('CAPABILITY_INSTANCE_MISMATCH', `channel instance ${input.channelInstanceId} already has a different app identity`)
+      }
+      const existing = this.#db.prepare(
+        'SELECT * FROM channel_app_identities WHERE platform = ? AND external_app_id = ?',
+      ).get(input.platform, externalAppId) as ChannelAppIdentityRow | undefined
+      if (existing !== undefined && existing.channel_instance_id !== input.channelInstanceId) {
+        throw new CapabilityStoreError('CAPABILITY_INSTANCE_MISMATCH', `app identity ${input.platform}/${externalAppId} belongs to another instance`)
+      }
+      this.#db.prepare(
+        'INSERT INTO channel_app_identities(platform, external_app_id, channel_instance_id, installation_generation, created_at, updated_at) ' +
+        'VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(platform, external_app_id) DO UPDATE SET ' +
+        'channel_instance_id = excluded.channel_instance_id, installation_generation = excluded.installation_generation, updated_at = excluded.updated_at',
+      ).run(input.platform, externalAppId, input.channelInstanceId, generation, at, at)
+      this.#appendAudit(actor, 'channel.app_identity.upsert', input.channelInstanceId, 'ok', {
+        platform: input.platform,
+        external_app_id: externalAppId,
+      })
+      this.#appendOutbox('channel.app_identity.upserted', {
+        platform: input.platform,
+        external_app_id: externalAppId,
+        channel_instance_id: input.channelInstanceId,
+      })
+    })
+    const saved = this.getChannelAppIdentity(input.platform, externalAppId)
+    if (saved === null) throw new Error('saved channel app identity disappeared')
+    return saved
+  }
+
+  /**
+   * Read one platform application identity.
+   * @param platform - platform family.
+   * @param externalAppId - provider application id.
+   * @returns the identity, or null.
+   */
+  getChannelAppIdentity(platform: ChannelPlatform, externalAppId: string): ChannelAppIdentity | null {
+    const row = this.#db.prepare(
+      'SELECT * FROM channel_app_identities WHERE platform = ? AND external_app_id = ?',
+    ).get(platform, externalAppId.trim()) as ChannelAppIdentityRow | undefined
+    return row === undefined ? null : appIdentity(row)
+  }
+
+  /**
+   * Create or replace the one bot binding for a channel instance.
+   * @param input - routing and deployment policy.
+   * @param actor - authenticated owner id used in audit.
+   * @returns the saved binding.
+   */
+  saveBotBinding(input: BotBindingInput, actor: string = 'owner'): BotBinding {
+    const instance = this.getInstance(input.channelInstanceId)
+    if (instance === null) throw new CapabilityStoreError('CAPABILITY_INSTANCE_MISMATCH', `channel instance ${input.channelInstanceId} is missing`)
+    if (instance.capabilityId !== 'feishu-im' && instance.capabilityId !== 'wecom-app' && instance.capabilityId !== 'wecom-aibot') {
+      throw new CapabilityStoreError('CAPABILITY_INSTANCE_MISMATCH', `instance ${input.channelInstanceId} is not an inbound bot instance`)
+    }
+    const agentPreset = input.agentPreset.trim()
+    const permissionPreset = input.permissionPreset.trim()
+    const workspacePath = input.workspacePath.trim()
+    if (agentPreset === '' || permissionPreset === '' || workspacePath === '') {
+      throw new CapabilityStoreError('CAPABILITY_CONFIG_INVALID', 'agent preset, permission preset, and workspace path are required')
+    }
+    const owner = input.ownerExternalUserId?.trim() || null
+    if (input.deploymentMode === 'personal' && owner === null) {
+      throw new CapabilityStoreError('CAPABILITY_CONFIG_INVALID', 'personal deployment requires an owner external user id')
+    }
+    if (input.deploymentMode === 'trusted_group' && owner !== null) {
+      throw new CapabilityStoreError('CAPABILITY_CONFIG_INVALID', 'trusted group deployment must not set an owner external user id')
+    }
+    const allowedChatIds = [...new Set((input.allowedChatIds ?? []).map(item => item.trim()).filter(Boolean))]
+    if (input.deploymentMode === 'trusted_group' && allowedChatIds.length === 0) {
+      throw new CapabilityStoreError('CAPABILITY_CONFIG_INVALID', 'trusted group deployment requires allowed chat ids')
+    }
+    const enabled = input.enabled ?? true
+    const at = now()
+    this.#transaction(() => {
+      this.#db.prepare(
+        'INSERT INTO bot_bindings(channel_instance_id, agent_preset, permission_preset, workspace_path, deployment_mode, owner_external_user_id, allowed_chat_ids_json, enabled, created_at, updated_at) ' +
+        'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(channel_instance_id) DO UPDATE SET ' +
+        'agent_preset = excluded.agent_preset, permission_preset = excluded.permission_preset, workspace_path = excluded.workspace_path, deployment_mode = excluded.deployment_mode, ' +
+        'owner_external_user_id = excluded.owner_external_user_id, allowed_chat_ids_json = excluded.allowed_chat_ids_json, enabled = excluded.enabled, updated_at = excluded.updated_at',
+      ).run(
+        input.channelInstanceId, agentPreset, permissionPreset, workspacePath, input.deploymentMode, owner,
+        JSON.stringify(allowedChatIds), enabled ? 1 : 0, at, at,
+      )
+      this.#appendAudit(actor, 'channel.bot_binding.upsert', input.channelInstanceId, 'ok', {
+        agent_preset: agentPreset,
+        permission_preset: permissionPreset,
+        workspace_path: workspacePath,
+        deployment_mode: input.deploymentMode,
+      })
+      this.#appendOutbox('channel.bot_binding.upserted', {
+        channel_instance_id: input.channelInstanceId,
+        agent_preset: agentPreset,
+      })
+    })
+    const saved = this.getBotBinding(input.channelInstanceId)
+    if (saved === null) throw new Error('saved bot binding disappeared')
+    return saved
+  }
+
+  /**
+   * Read one bot binding.
+   * @param channelInstanceId - channel instance id.
+   * @returns the binding, or null.
+   */
+  getBotBinding(channelInstanceId: string): BotBinding | null {
+    const row = this.#db.prepare(
+      'SELECT * FROM bot_bindings WHERE channel_instance_id = ?',
+    ).get(channelInstanceId) as BotBindingRow | undefined
+    return row === undefined ? null : botBinding(row)
+  }
+
+  /**
+   * List every bot binding.
+   * @returns bindings sorted by channel instance id.
+   */
+  listBotBindings(): BotBinding[] {
+    const rows = this.#db.prepare('SELECT * FROM bot_bindings ORDER BY channel_instance_id').all() as BotBindingRow[]
+    return rows.map(botBinding)
+  }
+
+  /**
+   * Resolve or create the Session binding for one external conversation.
+   * @param input - channel instance, conversation key and preallocated session id.
+   * @param actor - authenticated owner id used in audit.
+   * @returns the existing or newly created channel session.
+   */
+  getOrCreateChannelSession(input: ChannelSessionInput, actor: string = 'owner'): ChannelSession {
+    const conversationKey = input.externalConversationKey.trim()
+    if (conversationKey === '' || input.sessionId.trim() === '') {
+      throw new CapabilityStoreError('CAPABILITY_CONFIG_INVALID', 'external conversation key and session id are required')
+    }
+    const existing = this.getChannelSessionByConversation(input.channelInstanceId, conversationKey)
+    if (existing !== null) {
+      const at = now()
+      this.#db.prepare('UPDATE channel_sessions SET last_active_at = ?, updated_at = ? WHERE id = ?').run(at, at, existing.id)
+      if (existing.title === null && input.title !== undefined && input.title !== '') {
+        this.#db.prepare('UPDATE channel_sessions SET title = ?, updated_at = ? WHERE id = ?').run(input.title, at, existing.id)
+      }
+      return this.getChannelSessionByConversation(input.channelInstanceId, conversationKey) ?? existing
+    }
+    const id = input.id?.trim() || `channel_session_${randomUUID().replaceAll('-', '')}`
+    const status = input.status ?? 'creating'
+    const at = now()
+    let inserted = false
+    this.#transaction(() => {
+      const result = this.#db.prepare(
+        'INSERT OR IGNORE INTO channel_sessions(id, channel_instance_id, platform, external_chat_id, external_thread_id, external_conversation_key, session_id, agent_preset_snapshot, title, status, last_active_at, created_at, updated_at) ' +
+        'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      ).run(
+        id, input.channelInstanceId, input.platform, input.externalChatId, input.externalThreadId,
+        conversationKey, input.sessionId, input.agentPresetSnapshot, input.title ?? null, status, at, at, at,
+      )
+      inserted = result.changes > 0
+      if (inserted) {
+        this.#appendAudit(actor, 'channel.session.create', id, 'ok', {
+          channel_instance_id: input.channelInstanceId,
+          session_id: input.sessionId,
+        })
+        this.#appendOutbox('channel.session.created', { id, session_id: input.sessionId })
+      }
+    })
+    const saved = this.getChannelSessionByConversation(input.channelInstanceId, conversationKey)
+    if (saved === null) throw new Error('saved channel session disappeared')
+    return saved
+  }
+
+  /**
+   * Read one channel Session binding by DSH Session id.
+   * @param sessionId - shared Agent and Session id.
+   * @returns the channel session, or null.
+   */
+  getChannelSessionBySessionId(sessionId: string): ChannelSession | null {
+    const row = this.#db.prepare('SELECT * FROM channel_sessions WHERE session_id = ?').get(sessionId) as ChannelSessionRow | undefined
+    return row === undefined ? null : channelSession(row)
+  }
+
+  /**
+   * Read one external conversation Session binding.
+   * @param channelInstanceId - channel instance id.
+   * @param externalConversationKey - normalized conversation key.
+   * @returns the channel session, or null.
+   */
+  getChannelSessionByConversation(channelInstanceId: string, externalConversationKey: string): ChannelSession | null {
+    const row = this.#db.prepare(
+      'SELECT * FROM channel_sessions WHERE channel_instance_id = ? AND external_conversation_key = ?',
+    ).get(channelInstanceId, externalConversationKey) as ChannelSessionRow | undefined
+    return row === undefined ? null : channelSession(row)
+  }
+
+  /**
+   * List channel session mappings, optionally for one channel instance.
+   * @param channelInstanceId - optional channel instance filter.
+   * @returns mappings in last-active order.
+   */
+  listChannelSessions(channelInstanceId?: string): ChannelSession[] {
+    const rows = (channelInstanceId === undefined
+      ? this.#db.prepare('SELECT * FROM channel_sessions ORDER BY last_active_at DESC, id').all()
+      : this.#db.prepare(
+        'SELECT * FROM channel_sessions WHERE channel_instance_id = ? ORDER BY last_active_at DESC, id',
+      ).all(channelInstanceId)) as ChannelSessionRow[]
+    return rows.map(channelSession)
+  }
+
+  /**
+   * Update one channel session lifecycle state.
+   * @param id - channel session id.
+   * @param status - next lifecycle state.
+   * @returns the updated row, or null.
+   */
+  setChannelSessionStatus(id: string, status: ChannelSessionStatus): ChannelSession | null {
+    const at = now()
+    this.#db.prepare('UPDATE channel_sessions SET status = ?, last_active_at = ?, updated_at = ? WHERE id = ?')
+      .run(status, at, at, id)
+    const row = this.#db.prepare('SELECT * FROM channel_sessions WHERE id = ?').get(id) as ChannelSessionRow | undefined
+    return row === undefined ? null : channelSession(row)
+  }
+
+  /**
+   * Rebind one external conversation to a fresh DSH Session.
+   *
+   * The row keeps its identity and conversation key while the DSH Session id,
+   * title and lifecycle state restart. Archiving a conversation therefore
+   * closes it instead of resuming the archived Session on the next message.
+   * @param id - channel session row id.
+   * @param sessionId - new DSH Session id.
+   * @param title - display title for the new conversation, or null before its first message.
+   * @param actor - authenticated owner id used in audit.
+   * @returns the updated row, or null when absent.
+   */
+  recycleChannelSession(id: string, sessionId: string, title: string | null, actor: string = 'owner'): ChannelSession | null {
+    if (sessionId.trim() === '') {
+      throw new CapabilityStoreError('CAPABILITY_CONFIG_INVALID', 'session id is required')
+    }
+    const at = now()
+    this.#transaction(() => {
+      const result = this.#db.prepare(
+        'UPDATE channel_sessions SET session_id = ?, title = ?, status = ?, last_active_at = ?, updated_at = ? WHERE id = ?',
+      ).run(sessionId, title, 'creating', at, at, id)
+      if (result.changes === 0) return
+      this.#appendAudit(actor, 'channel.session.recycle', id, 'ok', { session_id: sessionId })
+      this.#appendOutbox('channel.session.recycled', { id, session_id: sessionId })
+    })
+    const row = this.#db.prepare('SELECT * FROM channel_sessions WHERE id = ?').get(id) as ChannelSessionRow | undefined
+    return row === undefined ? null : channelSession(row)
+  }
+
+  /**
+   * Insert one inbound platform event idempotently.
+   * @param input - normalized event identity and source.
+   * @param actor - authenticated owner id used in audit.
+   * @returns the persisted row and whether this was a duplicate.
+   */
+  recordChannelInbound(input: ChannelInboundInput, actor: string = 'owner'): ChannelInboundInsertResult {
+    const eventId = input.platformEventId.trim()
+    const messageId = input.platformMessageId.trim()
+    if (eventId === '' || messageId === '') {
+      throw new CapabilityStoreError('CAPABILITY_CONFIG_INVALID', 'platform event and message ids are required')
+    }
+    const existing = this.#db.prepare(
+      'SELECT * FROM channel_inbound WHERE channel_instance_id = ? AND (platform_event_id = ? OR platform_message_id = ?) LIMIT 1',
+    ).get(input.channelInstanceId, eventId, messageId) as ChannelInboundRow | undefined
+    if (existing !== undefined) return { row: channelInbound(existing), duplicate: true }
+    const id = input.id?.trim() || `channel_inbound_${randomUUID().replaceAll('-', '')}`
+    const at = now()
+    let inserted = false
+    this.#transaction(() => {
+      const result = this.#db.prepare(
+        'INSERT OR IGNORE INTO channel_inbound(id, channel_instance_id, platform_event_id, platform_message_id, external_chat_id, external_thread_id, external_user_id, source_json, status, created_at, updated_at) ' +
+        'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      ).run(
+        id, input.channelInstanceId, eventId, messageId, input.externalChatId, input.externalThreadId,
+        input.externalUserId, JSON.stringify(input.source), 'received', at, at,
+      )
+      inserted = result.changes > 0
+      if (inserted) {
+        this.#appendAudit(actor, 'channel.inbound.received', id, 'ok', { event_id: eventId, message_id: messageId })
+      }
+    })
+    const saved = this.#db.prepare('SELECT * FROM channel_inbound WHERE id = ?').get(id) as ChannelInboundRow | undefined
+      ?? this.#db.prepare(
+        'SELECT * FROM channel_inbound WHERE channel_instance_id = ? AND (platform_event_id = ? OR platform_message_id = ?) LIMIT 1',
+      ).get(input.channelInstanceId, eventId, messageId) as ChannelInboundRow | undefined
+    if (saved === undefined) throw new Error('saved channel inbound disappeared')
+    return { row: channelInbound(saved), duplicate: !inserted }
+  }
+
+  /**
+   * Read one inbound delivery by its local row id.
+   * @param inboundId - inbound row id.
+   * @returns the inbound row, or null.
+   */
+  getChannelInboundById(inboundId: string): ChannelInbound | null {
+    const row = this.#db.prepare('SELECT * FROM channel_inbound WHERE id = ?').get(inboundId) as ChannelInboundRow | undefined
+    return row === undefined ? null : channelInbound(row)
+  }
+
+  /**
+   * List inbound deliveries that have not opened an Agent turn.
+   *
+   * Startup recovery uses this to retry a delivery that was admitted before a
+   * process exit and never reached the user-message event.
+   * @param limit - maximum rows to return.
+   * @returns received or processing rows without a channel turn.
+   */
+  listRecoverableChannelInbound(limit: number = 50): ChannelInbound[] {
+    const rows = this.#db.prepare(
+      "SELECT i.* FROM channel_inbound i WHERE i.status IN ('received','processing') AND NOT EXISTS (SELECT 1 FROM channel_turns t WHERE t.inbound_id = i.id) ORDER BY i.created_at LIMIT ?",
+    ).all(limit) as ChannelInboundRow[]
+    return rows.map(channelInbound)
+  }
+
+  /**
+   * Read one inbound delivery by its platform message id.
+   * @param channelInstanceId - channel instance id.
+   * @param platformMessageId - provider message identity.
+   * @returns the inbound row, or null.
+   */
+  getChannelInboundByPlatformMessage(channelInstanceId: string, platformMessageId: string): ChannelInbound | null {
+    const row = this.#db.prepare(
+      'SELECT * FROM channel_inbound WHERE channel_instance_id = ? AND platform_message_id = ?',
+    ).get(channelInstanceId, platformMessageId) as ChannelInboundRow | undefined
+    return row === undefined ? null : channelInbound(row)
+  }
+
+  /**
+   * List inbound rows waiting for a worker.
+   * @param limit - maximum rows to return.
+   * @returns received rows in creation order.
+   */
+  listPendingChannelInbound(limit: number = 50): ChannelInbound[] {
+    const rows = this.#db.prepare(
+      'SELECT * FROM channel_inbound WHERE status = ? ORDER BY created_at LIMIT ?',
+    ).all('received', limit) as ChannelInboundRow[]
+    return rows.map(channelInbound)
+  }
+
+  /**
+   * Update one inbound row's lifecycle state.
+   * @param id - inbound row id.
+   * @param status - next state.
+   * @returns the updated row, or null.
+   */
+  setChannelInboundStatus(id: string, status: ChannelInboundStatus): ChannelInbound | null {
+    this.#db.prepare('UPDATE channel_inbound SET status = ?, updated_at = ? WHERE id = ?').run(status, now(), id)
+    const row = this.#db.prepare('SELECT * FROM channel_inbound WHERE id = ?').get(id) as ChannelInboundRow | undefined
+    return row === undefined ? null : channelInbound(row)
+  }
+
+  /**
+   * Persist the turn associated with one inbound row idempotently.
+   * @param input - inbound, Session and allocated turn.
+   * @returns the existing or newly inserted turn.
+   */
+  saveChannelTurn(input: ChannelTurnInput): ChannelTurn {
+    if (!Number.isSafeInteger(input.turn) || input.turn < 1) {
+      throw new CapabilityStoreError('CAPABILITY_CONFIG_INVALID', 'turn must be a positive integer')
+    }
+    const existing = this.#db.prepare('SELECT * FROM channel_turns WHERE inbound_id = ?').get(input.inboundId) as ChannelTurnRow | undefined
+    if (existing !== undefined) return channelTurn(existing)
+    const id = input.id?.trim() || `channel_turn_${randomUUID().replaceAll('-', '')}`
+    this.#db.prepare(
+      'INSERT OR IGNORE INTO channel_turns(id, inbound_id, session_id, turn, status, created_at, completed_at) VALUES (?, ?, ?, ?, ?, ?, NULL)',
+    ).run(id, input.inboundId, input.sessionId, input.turn, 'open', now())
+    const saved = this.#db.prepare('SELECT * FROM channel_turns WHERE inbound_id = ?').get(input.inboundId) as ChannelTurnRow | undefined
+    if (saved === undefined) throw new Error('saved channel turn disappeared')
+    return channelTurn(saved)
+  }
+
+  /**
+   * Read one turn by inbound row.
+   * @param inboundId - inbound row id.
+   * @returns the turn, or null.
+   */
+  getChannelTurnByInbound(inboundId: string): ChannelTurn | null {
+    const row = this.#db.prepare('SELECT * FROM channel_turns WHERE inbound_id = ?').get(inboundId) as ChannelTurnRow | undefined
+    return row === undefined ? null : channelTurn(row)
+  }
+
+  /**
+   * Complete or fail one channel turn.
+   * @param inboundId - inbound row id.
+   * @param status - completed or failed.
+   * @returns the updated turn, or null.
+   */
+  completeChannelTurn(inboundId: string, status: 'completed' | 'failed'): ChannelTurn | null {
+    const at = now()
+    this.#db.prepare('UPDATE channel_turns SET status = ?, completed_at = ? WHERE inbound_id = ?').run(status, at, inboundId)
+    return this.getChannelTurnByInbound(inboundId)
+  }
+
+  /**
+   * Insert one outbound reply delivery idempotently.
+   * @param input - reply identity, payload and retry baseline.
+   * @returns the existing or newly inserted outbox row.
+   */
+  enqueueChannelOutbox(input: ChannelOutboxInput): ChannelOutbox {
+    const existing = this.#db.prepare('SELECT * FROM channel_outbox WHERE reply_key = ?').get(input.replyKey) as ChannelOutboxRow | undefined
+    if (existing !== undefined) return channelOutbox(existing)
+    const id = input.id?.trim() || `channel_outbox_${randomUUID().replaceAll('-', '')}`
+    const at = now()
+    this.#db.prepare(
+      'INSERT OR IGNORE INTO channel_outbox(id, inbound_id, session_id, turn, reply_key, platform_message_id, reply_kind, payload_json, status, attempt_count, next_attempt_at, lease_until, last_error, created_at, updated_at, sent_at) ' +
+      'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, NULL, NULL, ?, ?, NULL)',
+    ).run(
+      id, input.inboundId, input.sessionId, input.turn, input.replyKey, input.platformMessageId,
+      input.replyKind, JSON.stringify(input.payload), 'pending', input.nextAttemptAt ?? at, at, at,
+    )
+    const saved = this.#db.prepare('SELECT * FROM channel_outbox WHERE reply_key = ?').get(input.replyKey) as ChannelOutboxRow | undefined
+    if (saved === undefined) throw new Error('saved channel outbox disappeared')
+    return channelOutbox(saved)
+  }
+
+  /**
+   * List due outbox rows.
+   * @param limit - maximum rows to return.
+   * @returns pending/failed rows whose retry time has arrived.
+   */
+  listDueChannelOutbox(limit: number = 50): ChannelOutbox[] {
+    const rows = this.#db.prepare(
+      "SELECT * FROM channel_outbox WHERE status IN ('pending','failed') AND next_attempt_at <= ? AND (lease_until IS NULL OR lease_until <= ?) ORDER BY next_attempt_at, created_at LIMIT ?",
+    ).all(now(), now(), limit) as ChannelOutboxRow[]
+    return rows.map(channelOutbox)
+  }
+
+  /**
+   * Claim one outbox row for delivery.
+   * @param id - outbox row id.
+   * @param leaseMs - delivery lease duration.
+   * @returns the claimed row, or null when unavailable.
+   */
+  claimChannelOutbox(id: string, leaseMs: number = 60_000): ChannelOutbox | null {
+    const at = now()
+    const leaseUntil = new Date(Date.now() + leaseMs).toISOString()
+    const result = this.#db.prepare(
+      "UPDATE channel_outbox SET status = 'sending', lease_until = ?, updated_at = ? WHERE id = ? AND status IN ('pending','failed') AND (lease_until IS NULL OR lease_until <= ?)",
+    ).run(leaseUntil, at, id, at)
+    if (result.changes === 0) return null
+    const row = this.#db.prepare('SELECT * FROM channel_outbox WHERE id = ?').get(id) as ChannelOutboxRow | undefined
+    return row === undefined ? null : channelOutbox(row)
+  }
+
+  /**
+   * Mark one outbox row sent.
+   * @param id - outbox row id.
+   * @returns the updated row, or null.
+   */
+  completeChannelOutbox(id: string): ChannelOutbox | null {
+    const at = now()
+    this.#db.prepare("UPDATE channel_outbox SET status = 'sent', sent_at = ?, lease_until = NULL, last_error = NULL, updated_at = ? WHERE id = ?")
+      .run(at, at, id)
+    const row = this.#db.prepare('SELECT * FROM channel_outbox WHERE id = ?').get(id) as ChannelOutboxRow | undefined
+    return row === undefined ? null : channelOutbox(row)
+  }
+
+  /**
+   * Record one outbox delivery failure and schedule a retry or dead-letter it.
+   * @param id - outbox row id.
+   * @param error - redacted delivery error.
+   * @param maxAttempts - maximum attempts before dead-letter.
+   * @returns the updated row, or null.
+   */
+  failChannelOutbox(id: string, error: string, maxAttempts: number = 5): ChannelOutbox | null {
+    const row = this.#db.prepare('SELECT * FROM channel_outbox WHERE id = ?').get(id) as ChannelOutboxRow | undefined
+    if (row === undefined) return null
+    const attempts = row.attempt_count + 1
+    const at = now()
+    const status: ChannelOutboxStatus = attempts >= maxAttempts ? 'dead' : 'failed'
+    const nextAttemptAt = new Date(Date.now() + Math.min(60_000 * 2 ** Math.max(0, attempts - 1), 3_600_000)).toISOString()
+    this.#db.prepare(
+      'UPDATE channel_outbox SET status = ?, attempt_count = ?, next_attempt_at = ?, lease_until = NULL, last_error = ?, updated_at = ? WHERE id = ?',
+    ).run(status, attempts, nextAttemptAt, error.slice(0, 500), at, id)
+    const saved = this.#db.prepare('SELECT * FROM channel_outbox WHERE id = ?').get(id) as ChannelOutboxRow | undefined
+    return saved === undefined ? null : channelOutbox(saved)
+  }
   /**
    * Read bindings for one Agent preset.
    * @param agentPreset - preset id.

@@ -58,6 +58,7 @@ const SENTENCE_MODEL_EXPERIENCE: Readonly<Record<string, SentenceContract>> = {
   'packages/agentops/dag': { kind: 'indirect', reason: 'The dag_validate, dag_run, and dag_rerun tools expose workflow inputs and upstream node outputs to node Agents.' },
   'packages/agentops/db': { kind: 'none', reason: 'Answers read-only audit queries; it does not construct model input.' },
   'packages/agentops/capability': { kind: 'indirect', reason: 'Preset-scoped OA and notification tools expose their own schemas and results; this package resolves their instances.' },
+  'packages/agentops/channel-gateway': { kind: 'indirect', reason: 'Normalizes platform text into channel user messages; the selected preset Agent owns request composition and model routing.' },
   'packages/agentops/host': { kind: 'none', reason: 'Serves Agent management reads over legacy YAML and archives.' },
   'packages/agentops/knowledge': { kind: 'none', reason: 'Indexes and retrieves documents; the search tool output is not model input construction.' },
   'packages/agentops/security': { kind: 'none', reason: 'Stores principals, roles, and audit streams; it does not construct model input.' },

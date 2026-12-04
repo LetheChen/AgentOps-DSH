@@ -175,6 +175,40 @@ export function validateInstanceConfig(
     delete normalized.app_secret
   }
 
+  if (capability.capabilityId === 'feishu-im') {
+    normalized.app_id = requiredText(config, 'app_id', 'App ID')
+    normalized.base_url = resolveFeishuDocsBaseUrl(config.base_url)
+    const transport = text(config.transport) || 'websocket'
+    if (transport !== 'websocket' && transport !== 'webhook') {
+      throw new CapabilityConfigValidationError('飞书事件订阅方式仅支持 websocket 或 webhook')
+    }
+    normalized.transport = transport
+    delete normalized.app_secret
+  }
+
+  if (capability.capabilityId === 'wecom-app') {
+    normalized.corp_id = requiredText(config, 'corp_id', '企业 ID')
+    normalized.agent_id = requiredText(config, 'agent_id', '应用 Agent ID')
+  }
+
+  if (capability.capabilityId === 'account-host') {
+    const loginUrl = requiredText(config, 'login_url', '登录地址')
+    let parsed: URL
+    try {
+      parsed = new URL(loginUrl)
+    } catch {
+      throw new CapabilityConfigValidationError('登录地址必须是合法 URL')
+    }
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      throw new CapabilityConfigValidationError('登录地址必须使用 http:// 或 https://')
+    }
+    if (parsed.username !== '' || parsed.password !== '') {
+      throw new CapabilityConfigValidationError('登录地址不能包含用户名或密码')
+    }
+    normalized.login_url = parsed.toString()
+    normalized.username = requiredText(config, 'username', '账号')
+  }
+
   if (capability.capabilityId === 'oa') {
     const baseUrl = requiredText(config, 'base_url', 'OA 地址')
     let parsed: URL
@@ -257,13 +291,15 @@ export function validateInstanceConfig(
   // produced precise messages for the fields they own.
   const capabilityOwned = capability.capabilityId === 'database'
     ? new Set(['host', 'port', 'username', 'database', 'schema', 'auth_type'])
-    : capability.capabilityId === 'oa'
-      ? new Set(['base_url', 'username', 'auth', 'login_name', 'member_code', 'member_id'])
-      : capability.capabilityId === 'feishu-docs'
-        ? new Set(['app_id', 'base_url'])
-        : capability.capabilityId === 'feishu-bot' || capability.capabilityId === 'wecom'
-          ? new Set(['webhook_host'])
-          : new Set<string>()
+    : capability.capabilityId === 'account-host'
+      ? new Set(['login_url', 'username'])
+      : capability.capabilityId === 'oa'
+        ? new Set(['base_url', 'username', 'auth', 'login_name', 'member_code', 'member_id'])
+        : capability.capabilityId === 'feishu-docs'
+          ? new Set(['app_id', 'base_url'])
+          : capability.capabilityId === 'feishu-bot' || capability.capabilityId === 'wecom'
+            ? new Set(['webhook_host'])
+            : new Set<string>()
   for (const field of capability.configSchema) {
     if (field.key === 'secret' || capabilityOwned.has(field.key)) continue
     if (!field.required) continue
@@ -303,6 +339,41 @@ export function assertConfigShape(
     if (field.type === 'select' && field.options !== undefined && typeof value === 'string' && !field.options.includes(value)) {
       throw new CapabilityConfigValidationError(`${field.label} 必须是 ${field.options.join(' / ')} 之一`)
     }
+  }
+}
+
+/**
+ * Validate the versioned credential envelope for inbound bot capabilities.
+ * @param capabilityId - capability receiving the secret.
+ * @param secret - submitted plaintext secret, or undefined when unchanged.
+ * @param config - normalized capability configuration selecting the Feishu transport.
+ */
+export function validateCapabilitySecret(
+  capabilityId: string,
+  secret: string | undefined,
+  config: Readonly<Record<string, unknown>> = {},
+): void {
+  if (secret === undefined || secret === '') return
+  if (capabilityId !== 'feishu-im' && capabilityId !== 'wecom-app' && capabilityId !== 'wecom-aibot') return
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(secret)
+  } catch {
+    throw new CapabilityConfigValidationError('应用凭证必须是 JSON 对象')
+  }
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+    throw new CapabilityConfigValidationError('应用凭证必须是 JSON 对象')
+  }
+  const record = parsed as Record<string, unknown>
+  if (record.version !== 1) throw new CapabilityConfigValidationError('应用凭证 version 必须为 1')
+  const feishuTransport = text(config.transport) || 'websocket'
+  const fields = capabilityId === 'feishu-im'
+    ? feishuTransport === 'webhook'
+      ? ['app_secret', 'verification_token', 'encrypt_key']
+      : ['app_secret']
+    : capabilityId === 'wecom-aibot' ? ['secret'] : ['corp_secret', 'token', 'encoding_aes_key']
+  for (const field of fields) {
+    if (text(record[field]) === '') throw new CapabilityConfigValidationError(`应用凭证缺少 ${field}`)
   }
 }
 

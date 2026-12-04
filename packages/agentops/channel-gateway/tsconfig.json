@@ -1,0 +1,21 @@
+{
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "lib/types"
+  },
+  "include": ["src"],
+  "references": [
+    { "path": "../../../vendor/cordis" },
+    { "path": "../../core/agent" },
+    { "path": "../../core/agent-default-model" },
+    { "path": "../../llm/llm" },
+    { "path": "../../core/session" },
+    { "path": "../../preset/agent-preset-registry" },
+    { "path": "../../interaction/permission-presets" },
+    { "path": "../../session/session-title" },
+    { "path": "../../workspace/workspace" },
+    { "path": "../../host/webserver" },
+    { "path": "../capability" }
+  ]
+}

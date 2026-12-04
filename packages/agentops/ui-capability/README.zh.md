@@ -9,7 +9,7 @@ kind: "package-reference"
 
 ## 概述
 
-本插件在 DSH Web GUI 中提供独立的能力中心页面。它展示能力定义与连接器实例，显示凭证是否配置但不回显凭证，支持由 schema 驱动实例创建、编辑、删除和测试，并提供高级 JSON 兜底；同时从真实 preset roster 维护选中 Agent preset 的绑定，展示可搜索的工具目录与明确的运行/接口状态，并提供日志采集、业务部署和控制面审计页面。所有数据与变更均来自能力 RPC 接口。
+本插件在 DSH Web GUI 中提供独立的能力中心页面。它展示能力定义与连接器实例，显示凭证是否配置但不回显凭证，支持由 schema 驱动实例创建、编辑、删除和测试，并提供高级 JSON 兜底；同时从真实 preset roster 维护选中 Agent preset 的绑定，展示可搜索的工具目录与明确的运行/接口状态，并提供日志采集、业务部署和控制面审计页面。机器人绑定页把一个飞书或企业微信机器人实例映射到一个 preset Agent、权限 preset、工作区和投放策略，不把机器人路由混入工具授权。所有数据与变更均来自能力 RPC 接口。
 
 ## 目录
 
@@ -50,7 +50,7 @@ profile 需要 AgentOps 能力中心页面时使用。需要整套 AgentOps 面�
 |---|---|
 | `src/client/index.ts` | 主面板注册 |
 | `src/client/api.ts` | 能力 RPC bridge 的类型化调用 |
-| `src/client/panel.tsx` | 能力卡片、实例表、可搜索工具目录、表单与绑定 |
+| `src/client/panel.tsx` | 能力卡片、实例表、可搜索工具目录、表单、工具绑定与机器人绑定 |
 | `src/client/deployment-panel.tsx` | 业务部署与构建实例配置 |`r`n| `src/client/audit-panel.tsx` | 控制面审计表格与汇总 |
 | `src/client/style.css` | 使用 DSH 主题变量的页面布局 |
 

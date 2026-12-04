@@ -31,6 +31,7 @@ const repoRoot = resolve(packagesRoot, '..', '..')
 const LINKED = [
   'bundle',
   'browser',
+  'channel-gateway',
   'client',
   'contracts',
   'dag',
