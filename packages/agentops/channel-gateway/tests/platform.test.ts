@@ -408,6 +408,89 @@ void test('reply collector streams assistant deltas into one card and skips the 
   }
 })
 
+void test('reply collector finishes one WeCom aibot stream with the same stream id', async () => {
+  const store = new CapabilityStore(':memory:', key)
+  const ctx = new Context()
+  const calls: { sourceMessageId: string; streamId: string; markdown: string; finish: boolean }[] = []
+  try {
+    store.saveInstance({
+      instanceId: 'wecom_bot',
+      capabilityId: 'wecom-aibot',
+      name: 'WeCom bot',
+      config: { bot_id: 'bot-1' },
+      secret: 'raw-bot-secret',
+    })
+    store.saveBotBinding({
+      channelInstanceId: 'wecom_bot',
+      agentPreset: 'manager',
+      permissionPreset: 'standard',
+      workspacePath: 'C:/workspace/manager',
+      deploymentMode: 'personal',
+      ownerExternalUserId: 'user-1',
+    })
+    const channel = store.getOrCreateChannelSession({
+      channelInstanceId: 'wecom_bot',
+      platform: 'wecom',
+      externalChatId: 'user-1',
+      externalThreadId: '',
+      externalConversationKey: '["user-1",""]',
+      sessionId: 'session-1',
+      agentPresetSnapshot: 'manager',
+    })
+    store.recordChannelInbound({
+      channelInstanceId: 'wecom_bot',
+      platformEventId: 'wecom-aibot:msg-1',
+      platformMessageId: 'wecom-aibot:msg-1',
+      externalChatId: 'user-1',
+      externalThreadId: '',
+      externalUserId: 'user-1',
+      source: { text: 'hello' },
+    })
+    const aibot = {
+      replier(sourceMessageId: string, streamId: string) {
+        return {
+          stream: async (_id: string, markdown: string, finish: boolean): Promise<void> => {
+            calls.push({ sourceMessageId, streamId, markdown, finish })
+          },
+        }
+      },
+    }
+    new ChannelReplyCollector(
+      ctx,
+      store,
+      { resolveChannelInstance: () => ({ instanceId: 'wecom_bot' }) } as never,
+      { sendCard: async () => '', updateCard: async () => void 0 },
+      aibot as never,
+    )
+    const session = { id: channel.sessionId }
+    ctx.emit('session/event', session as never, { type: 'turn/start', seq: 0, time: 1, data: { turn: 1 } } as never)
+    ctx.emit('session/event', session as never, {
+      type: 'user/message', seq: 1, time: 2,
+      data: { source: { kind: 'channel', channelInstanceId: 'wecom_bot', externalMessageId: 'wecom-aibot:msg-1' } },
+    } as never)
+    ctx.emit('agent/assistant-stream', {
+      agent: { session },
+      frame: { type: 'chunk', chunk: { type: 'text-delta', text: 'Hello ' } },
+    } as never)
+    await new Promise(resolve => setTimeout(resolve, 900))
+    ctx.emit('session/event', session as never, {
+      type: 'assistant/message', seq: 2, time: 3,
+      data: { turn: 1, step: 0, message: { content: [{ type: 'text', text: 'Hello world' }] }, stream: [] },
+    } as never)
+    ctx.emit('session/event', session as never, {
+      type: 'turn/end', seq: 3, time: 4, data: { turn: 1, reason: { kind: 'completed' } },
+    } as never)
+    await new Promise(resolve => setTimeout(resolve, 50))
+    assert.equal(calls.length, 2)
+    assert.equal(calls[0]?.streamId, calls[1]?.streamId)
+    assert.deepEqual(calls.map(call => call.finish), [false, true])
+    assert.equal(store.listDueChannelOutbox().length, 0)
+  } finally {
+    await ctx.fiber.dispose()
+    store.close()
+  }
+})
+
 void test('outbox worker delivers a claimed reply and marks it sent', async () => {
   const store = new CapabilityStore(':memory:', key)
   const ctx = new Context()

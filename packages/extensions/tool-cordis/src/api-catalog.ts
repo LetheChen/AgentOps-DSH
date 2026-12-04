@@ -5486,7 +5486,7 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'CapabilityTransport',
-    declaration: 'export type CapabilityTransport = \'rest\' | \'mcp\' | \'cli\' | \'webhook\' | \'oauth\' | \'skill\' | \'browser\';',
+    declaration: 'export type CapabilityTransport = \'rest\' | \'mcp\' | \'cli\' | \'webhook\' | \'oauth\' | \'skill\' | \'browser\' | \'websocket\';',
   },
   {
     name: 'CatalogEntry',
@@ -5510,7 +5510,7 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'ChannelCapabilityId',
-    declaration: 'export type ChannelCapabilityId = \'feishu-im\' | \'wecom-app\';',
+    declaration: 'export type ChannelCapabilityId = \'feishu-im\' | \'wecom-app\' | \'wecom-aibot\';',
   },
   {
     name: 'ChannelInbound',

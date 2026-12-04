@@ -814,7 +814,7 @@ export class CapabilityStore {
   saveBotBinding(input: BotBindingInput, actor: string = 'owner'): BotBinding {
     const instance = this.getInstance(input.channelInstanceId)
     if (instance === null) throw new CapabilityStoreError('CAPABILITY_INSTANCE_MISMATCH', `channel instance ${input.channelInstanceId} is missing`)
-    if (instance.capabilityId !== 'feishu-im' && instance.capabilityId !== 'wecom-app') {
+    if (instance.capabilityId !== 'feishu-im' && instance.capabilityId !== 'wecom-app' && instance.capabilityId !== 'wecom-aibot') {
       throw new CapabilityStoreError('CAPABILITY_INSTANCE_MISMATCH', `instance ${input.channelInstanceId} is not an inbound bot instance`)
     }
     const agentPreset = input.agentPreset.trim()
@@ -997,18 +997,14 @@ export class CapabilityStore {
       throw new CapabilityStoreError('CAPABILITY_CONFIG_INVALID', 'session id is required')
     }
     const at = now()
-    let updated = false
     this.#transaction(() => {
       const result = this.#db.prepare(
         'UPDATE channel_sessions SET session_id = ?, title = ?, status = ?, last_active_at = ?, updated_at = ? WHERE id = ?',
       ).run(sessionId, title, 'creating', at, at, id)
-      updated = result.changes > 0
-      if (updated) {
-        this.#appendAudit(actor, 'channel.session.recycle', id, 'ok', { session_id: sessionId })
-        this.#appendOutbox('channel.session.recycled', { id, session_id: sessionId })
-      }
+      if (result.changes === 0) return
+      this.#appendAudit(actor, 'channel.session.recycle', id, 'ok', { session_id: sessionId })
+      this.#appendOutbox('channel.session.recycled', { id, session_id: sessionId })
     })
-    if (!updated) return null
     const row = this.#db.prepare('SELECT * FROM channel_sessions WHERE id = ?').get(id) as ChannelSessionRow | undefined
     return row === undefined ? null : channelSession(row)
   }

@@ -123,14 +123,14 @@ export class WeComAiBotService {
           continue
         }
         startedBots.add(credentials.botId)
-        await this.#startOne(sdk, instance.instanceId, credentials)
+        this.#startOne(sdk, instance.instanceId, credentials)
       } catch (error: unknown) {
         this.#ctx.logger.warn('channel gateway WeCom aibot ' + instance.instanceId + ' did not start: ' + (error instanceof Error ? error.message : String(error)))
       }
     }
   }
 
-  async #startOne(sdk: typeof import('@wecom/aibot-node-sdk'), instanceId: string, credentials: { botId: string; secret: string; wsUrl: string }): Promise<void> {
+  #startOne(sdk: typeof import('@wecom/aibot-node-sdk'), instanceId: string, credentials: { botId: string; secret: string; wsUrl: string }): void {
     const client = new sdk.WSClient({ botId: credentials.botId, secret: credentials.secret, wsUrl: credentials.wsUrl })
     const owned = client as unknown as OwnedClient
     this.#clients.set(instanceId, owned)
@@ -141,10 +141,16 @@ export class WeComAiBotService {
       this.#ctx.logger.warn('channel gateway WeCom aibot ' + instanceId + ' error: ' + error.message)
     })
     const handle = (frame: WeComAiBotFrame): void => {
+      const sender = frame.body?.from?.userid ?? '?'
+      const chatType = frame.body?.chattype ?? '?'
+      this.#ctx.logger.info('WeCom aibot ' + instanceId + ' message from ' + sender + ' (' + chatType + ')')
       const message = wecomAiBotInbound(frame, instanceId)
       if (message === null) return
       this.#registerFrame(message.platformMessageId, frame, owned)
-      this.#ingress.accept(message)
+      const result = this.#ingress.accept(message)
+      if (result.status === 'ignored') {
+        this.#ctx.logger.warn('WeCom aibot ' + instanceId + ' ignored message: ' + (result.reason ?? 'unspecified reason'))
+      }
     }
     client.on('message.text', handle)
     client.on('message.voice', handle)
@@ -156,7 +162,7 @@ export class WeComAiBotService {
     const existing = this.#frames.get(key)
     if (existing !== undefined) clearTimeout(existing.timer)
     const timer = setTimeout(() => { this.#frames.delete(key) }, 30 * 60 * 1000)
-    timer.unref?.()
+    timer.unref()
     this.#frames.set(key, { frame, client, timer })
   }
 

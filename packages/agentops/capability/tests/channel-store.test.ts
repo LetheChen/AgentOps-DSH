@@ -212,6 +212,31 @@ void test('rebinds a conversation to a fresh Session when the previous one is ar
 })
 
 
+void test('binds a WeCom aibot instance as an inbound bot', () => {
+  const subject = makeStore()
+  try {
+    subject.saveInstance({
+      instanceId: 'wecom_bot',
+      capabilityId: 'wecom-aibot',
+      name: 'WeCom bot',
+      config: { bot_id: 'bot-1' },
+      secret: 'raw-bot-secret',
+    })
+    const binding = subject.saveBotBinding({
+      channelInstanceId: 'wecom_bot',
+      agentPreset: 'manager',
+      permissionPreset: 'standard',
+      workspacePath: 'C:/workspace/manager',
+      deploymentMode: 'personal',
+      ownerExternalUserId: 'user-1',
+    })
+    assert.equal(binding.channelInstanceId, 'wecom_bot')
+    assert.equal(binding.agentPreset, 'manager')
+  } finally {
+    subject.close()
+  }
+})
+
 void test('wraps a raw WeCom aibot secret into the sealed envelope', () => {
   const subject = makeStore()
   try {

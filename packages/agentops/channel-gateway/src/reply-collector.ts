@@ -155,7 +155,7 @@ export class ChannelReplyCollector {
     const inbound = this.#store.getChannelInboundById(first.inboundId)
     if (inbound === null) return
     if (state.stream.messageId !== null && !state.stream.failed) {
-      const fallback = (): void => this.#enqueueFinal(session, state, inbound, text, succeeded, first)
+      const fallback = (): void => { this.#enqueueFinal(session, state, inbound, text, succeeded, first) }
       void this.#flushFinal(inbound, state.stream.messageId, text, fallback)
       return
     }
@@ -167,7 +167,7 @@ export class ChannelReplyCollector {
       inboundId: first.inboundId,
       sessionId: session.id,
       turn: state.turn,
-      replyKey: session.id + ':final:' + state.turn + ':' + first.inboundId,
+      replyKey: session.id + ':final:' + String(state.turn) + ':' + first.inboundId,
       platformMessageId: inbound.platformMessageId,
       replyKind: succeeded ? 'final' : 'error',
       payload: { text },
@@ -220,7 +220,7 @@ export class ChannelReplyCollector {
       state.stream.timer = null
       void this.#flushStream(sessionId, state)
     }, delay)
-    state.stream.timer.unref?.()
+    state.stream.timer.unref()
   }
 
   async #flushStream(sessionId: string, state: ActiveTurn): Promise<void> {
@@ -232,14 +232,14 @@ export class ChannelReplyCollector {
     if (inbound === null) return
     const markdown = state.stream.text.trim()
     if (markdown === '') return
-    const streamId = 'aibot:' + sessionId + ':' + state.turn
+    const streamId = sessionId + ':' + String(state.turn)
     const aibot = this.#aibot?.replier(inbound.platformMessageId, streamId)
     if (aibot !== undefined) {
       state.stream.flushing = true
       state.stream.lastFlushAt = Date.now()
       try {
         await aibot.stream('', markdown, false)
-        state.stream.messageId = streamId
+        state.stream.messageId = 'aibot:' + streamId
       } catch {
         state.stream.failed = true
       } finally {
