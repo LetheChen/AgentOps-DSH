@@ -83,7 +83,7 @@ export function wecomAiBotInbound(
 /** One owned aibot SDK client. */
 interface OwnedClient {
   disconnect(): void
-  replyStream(frame: unknown, streamId: string, content: string, finish?: boolean): Promise<unknown>
+  replyStream(frame: { headers: { req_id: string } }, streamId: string, content: string, finish?: boolean): Promise<unknown>
 }
 
 /**
@@ -132,7 +132,7 @@ export class WeComAiBotService {
 
   #startOne(sdk: typeof import('@wecom/aibot-node-sdk'), instanceId: string, credentials: { botId: string; secret: string; wsUrl: string }): void {
     const client = new sdk.WSClient({ botId: credentials.botId, secret: credentials.secret, wsUrl: credentials.wsUrl })
-    const owned = client as unknown as OwnedClient
+    const owned: OwnedClient = client
     this.#clients.set(instanceId, owned)
     client.on('authenticated', () => {
       this.#ctx.logger.info('channel gateway connected WeCom aibot ' + instanceId)
