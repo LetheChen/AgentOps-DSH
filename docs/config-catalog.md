@@ -964,7 +964,7 @@ export type Config = ChromeDevToolsMcpLaunchConfig | BrowserMcpAttachConfig
 /** Launch settings with additional Chromium command-line arguments. */
 export interface ChromeDevToolsMcpLaunchConfig extends BrowserMcpLaunchConfig {
   /** Chromium arguments passed to Chrome DevTools MCP, one argument per item. */
-  launchArgs?: string[]
+  launchArgs: string[]
   /** Enable the upstream experimental page screencast tools. */
   screencast?: boolean
 }
