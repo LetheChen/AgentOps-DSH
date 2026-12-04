@@ -9,7 +9,7 @@ kind: "package-reference"
 
 ## 概述
 
-挂载这个 Host 插件后，一个飞书机器人或企业微信机器人可以驱动一个 preset Agent。飞书与企业微信智能机器人支持官方 WebSocket 长连接；飞书 Webhook 与企业微信自建应用使用签名或加密回调。机器人绑定选择 preset、权限 preset、工作区与投放策略；每个外部会话或话题映射到一个 DSH Session。入站平台事件先去重再提交。消息被接受后立即回复确认，assistant 增量刷新同一张飞书 Markdown 卡片；流式不可用时，完成的 turn 回退为持久 outbox 行。已归档的 DSH Session 不会被 resume：下一条消息会把会话回收为一个全新 Session。
+挂载这个 Host 插件后，一个飞书或企业微信机器人可以驱动一个 preset Agent。机器人使用 WebSocket 连接或签名、加密回调。绑定选择 preset、权限、工作区与投放策略；每个会话使用一个 DSH Session。事件会去重。消息被接受后立即确认；assistant 增量刷新一张飞书卡片，流式不可用时完成的 turn 使用 outbox 投递。已归档的 Session 会用新 Session 重新开始。
 
 机器人路由与能力工具授权分离。机器人实例选择 preset Agent；该 preset 仍通过既有能力绑定访问连接器实例。
 

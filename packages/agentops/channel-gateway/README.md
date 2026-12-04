@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-Mount this Host plugin to let one Feishu bot or one WeCom bot drive one preset Agent. Feishu and WeCom intelligent robots support official WebSocket long connections; Feishu webhooks and WeCom self-built applications use signed or encrypted callbacks. A bot binding selects the preset, permission preset, workspace, and deployment policy. Each external chat or thread maps to one DSH Session. Inbound platform events are deduplicated before submission. An accepted message is acknowledged immediately, assistant deltas update one live Feishu markdown card, and completed turns fall back to durable outbox rows when streaming is unavailable. An archived DSH Session is never resumed: the next message recycles the conversation onto a fresh Session.
+Mount this Host plugin to let one Feishu or WeCom bot drive one preset Agent. Bots use WebSocket connections or signed, encrypted callbacks. A binding selects the preset, permissions, workspace, and deployment policy; one DSH Session serves each chat. Events are deduplicated. Accepted messages are acknowledged immediately; assistant deltas update one Feishu card, while completed turns use outbox delivery when streaming is unavailable. Archived Sessions restart with a fresh Session.
 
 Bot routing is separate from capability tool authorization. A bot instance chooses a preset Agent; that preset continues to reach connector instances through its existing capability bindings.
 
