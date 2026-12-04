@@ -16,7 +16,7 @@ export const inject = ['browserUse', 'agents', 'tools', 'systemPrompt', 'working
 /** Launch settings with additional Chromium command-line arguments. */
 export interface ChromeDevToolsMcpLaunchConfig extends BrowserMcpLaunchConfig {
   /** Chromium arguments passed to Chrome DevTools MCP, one argument per item. */
-  launchArgs?: string[]
+  launchArgs: string[]
   /** Enable the upstream experimental page screencast tools. */
   screencast?: boolean
 }
@@ -25,11 +25,11 @@ export interface ChromeDevToolsMcpLaunchConfig extends BrowserMcpLaunchConfig {
 export type Config = ChromeDevToolsMcpLaunchConfig | BrowserMcpAttachConfig
 
 /** Validate the launch or attachment configuration before activation. */
-export const Config: Schema<BrowserMcpAttachConfig | (Omit<ChromeDevToolsMcpLaunchConfig, 'headless'> & { headless?: boolean }), Config> = Schema.union([
+export const Config: Schema<BrowserMcpAttachConfig | (Omit<ChromeDevToolsMcpLaunchConfig, 'headless' | 'launchArgs'> & { headless?: boolean; launchArgs?: string[] }), Config> = Schema.union([
   Schema.intersect([
     BrowserMcpLaunchConfigSchema,
     Schema.object({
-      launchArgs: Schema.array(Schema.string().pattern(/\S/u)),
+      launchArgs: Schema.array(Schema.string().pattern(/\S/u)).default([]),
       screencast: Schema.boolean(),
     }),
   ]),
@@ -51,7 +51,7 @@ export function apply(ctx: Context, config: Config): void {
   } else {
     args.push('--isolated', `--headless=${String(config.headless)}`)
     if (config.executablePath !== undefined) args.push('--executable-path', config.executablePath)
-    for (const arg of config.launchArgs ?? []) args.push(`--chrome-arg=${arg}`)
+    for (const arg of config.launchArgs) args.push(`--chrome-arg=${arg}`)
     if (config.screencast === true) args.push('--experimental-screencast')
   }
   mountSessionMcp(ctx, {

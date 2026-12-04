@@ -44,8 +44,8 @@ it('enables the upstream screencast tools only when requested', () => {
     '--headless=true',
     '--experimental-screencast',
   ])
-  Provider.apply(new Context(), Provider.Config({ mode: 'launch' }))
-  expect(vi.mocked(mountSessionMcp).mock.calls[1]![1].args).not.toContain('--experimental-screencast')
+  Provider.apply(new Context(), Provider.Config({ mode: 'launch', screencast: false }))
+  expect(vi.mocked(mountSessionMcp).mock.calls[1]![1].args.filter(arg => arg === '--experimental-screencast')).toEqual([])
 })
 
 it('rejects empty Chromium launch arguments during configuration', () => {
