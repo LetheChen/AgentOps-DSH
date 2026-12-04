@@ -185,6 +185,7 @@ function normalizeInstanceSecret(capabilityId: string, secret: string | undefine
   return JSON.stringify({ version: 1, secret: trimmed })
 }
 
+/** Stable capability-store failure carrying its public error code. */
 export class CapabilityStoreError extends Error {
   /**
    * @param code - stable error code.

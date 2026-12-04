@@ -186,6 +186,7 @@ interface FeishuReplyPayload {
   readonly content: string
 }
 
+/** Feishu HTTP client with per-application tenant-token caching. */
 export class FeishuApiClient {
   readonly #fetch: typeof fetch
   readonly #now: () => number

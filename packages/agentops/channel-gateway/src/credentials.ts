@@ -149,6 +149,11 @@ export function parseWeComAiBotCredentials(runtime: ChannelInstanceRuntime): WeC
   }
 }
 
+/**
+ * Parse the credential envelope for any supported inbound channel instance.
+ * @param runtime - decrypted channel instance.
+ * @returns platform-specific credentials.
+ */
 export function parseChannelCredentials(runtime: ChannelInstanceRuntime): ChannelAppCredentials {
   if (runtime.capabilityId === 'feishu-im') return parseFeishuCredentials(runtime)
   if (runtime.capabilityId === 'wecom-aibot') return parseWeComAiBotCredentials(runtime)
