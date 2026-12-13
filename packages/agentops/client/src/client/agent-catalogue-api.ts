@@ -151,6 +151,7 @@ export interface AgentRecord {
     readonly deniedTools: readonly string[]
   }
   readonly knowledgeBases?: readonly string[]
+  readonly requiredSkills?: readonly string[]
   readonly timeoutSeconds?: number
   readonly maxConcurrentRuns?: number
   readonly costLimitPerRun?: number | null
@@ -392,6 +393,10 @@ function parseAgentRecord(value: unknown): AgentRecord {
   if (knowledgeBases !== undefined && !isStringArray(knowledgeBases)) {
     throw new Error('invalid agent response: knowledgeBases')
   }
+  const requiredSkills = value.requiredSkills
+  if (requiredSkills !== undefined && !isStringArray(requiredSkills)) {
+    throw new Error('invalid agent response: requiredSkills')
+  }
   const cost = value.costLimitPerRun
   if (cost !== undefined && cost !== null && typeof cost !== 'number') {
     throw new Error('invalid agent response: costLimitPerRun')
@@ -423,6 +428,7 @@ function parseAgentRecord(value: unknown): AgentRecord {
       deniedTools: permissions.deniedTools,
     },
     ...(knowledgeBases === undefined ? {} : { knowledgeBases }),
+    ...(requiredSkills === undefined ? {} : { requiredSkills }),
     ...(timeoutSeconds === undefined ? {} : { timeoutSeconds }),
     ...(maxConcurrentRuns === undefined ? {} : { maxConcurrentRuns }),
     ...(cost === undefined ? {} : { costLimitPerRun: cost }),

@@ -43,6 +43,8 @@ export {
   buildTriggerDdl,
   createTaskSchema,
   readUserVersion,
+  upgradeTaskSchemaV2ToV3,
+  upgradeTaskSchemaV3ToV4,
 } from './schema.ts'
 export { applyMigration, detectShape, planMigration } from './migrate.ts'
 export type { CopiedTable, MigrationManifest, MigrationPlan, MigrationResult, SourceShape } from './migrate.ts'
@@ -90,10 +92,12 @@ export type {
   ProjectRecord,
   ReportRecord,
   RunRecord,
+  TaskAttemptRecord,
   TaskExecutionContext,
   TaskDetail,
   TaskRecord as ServiceTaskRecord,
   TaskServiceErrorCode,
+  TaskOutboxRecord,
 } from './service.ts'
 export { name, inject, apply, resolveTaskDbPath, DEFAULT_CONFIG } from './dsh.ts'
 export type { TaskPluginConfig } from './dsh.ts'

@@ -78,12 +78,18 @@ export interface AgentDefinition {
   readonly permissions: AgentPermissions
   /** Knowledge-base identifiers available to this agent. */
   readonly knowledgeBases?: readonly string[]
+  /** Skill names this Agent must be able to load before business work starts. */
+  readonly requiredSkills?: readonly string[]
   /** Maximum wall-clock duration for one run, in seconds. */
   readonly timeoutSeconds?: number
   /** Maximum number of runs that may execute concurrently. */
   readonly maxConcurrentRuns?: number
   /** Maximum cost for one run; `null` explicitly disables the limit. */
   readonly costLimitPerRun?: number | null
+  /** Internal preset hidden from user-facing pickers; absent means visible. */
+  readonly hidden?: boolean
+  /** Whether the Manager may delegate to this Agent; absent means delegable. */
+  readonly delegable?: boolean
   /**
    * Artifact path templates keyed by artifact name.
    *

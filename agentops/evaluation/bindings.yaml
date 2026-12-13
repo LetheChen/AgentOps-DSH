@@ -1,0 +1,22 @@
+# Default evaluation bindings for the bundled professional Agents.
+# Each row pins one operation standard. Runtime operators may change bindings
+# through the evaluation API; this file is only used when a binding is absent.
+- subjectKind: agent
+  subjectId: system_ops
+  scopeKey: crm-user-create
+  standardId: crm-user-create
+  standardVersion: 1
+- subjectKind: agent
+  subjectId: system_ops
+  scopeKey: crm-user-disable
+  standardId: crm-user-disable
+  standardVersion: 1
+- subjectKind: agent
+  subjectId: system_ops
+  scopeKey: crm-user-password-reset
+  standardId: crm-user-password-reset
+  standardVersion: 1
+- subjectKind: workflow
+  subjectId: log-patrol
+  standardId: log-patrol
+  standardVersion: 1

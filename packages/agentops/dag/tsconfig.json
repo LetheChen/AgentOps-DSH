@@ -14,6 +14,7 @@
     { "path": "../../credentials/credentials" },
     { "path": "../../api/session-controller/tsconfig.host.json" },
     { "path": "../../core/session" },
+    { "path": "../../session/session-persistence" },
     { "path": "../../subagent/subagent" },
     { "path": "../contracts" },
     { "path": "../workflow-catalog" }

@@ -318,6 +318,9 @@ flowchart LR
   svc_deployment["ctx.deployment<br/>Deployment service"]
   pkg_log_collection["log-collection"]
   svc_logCollection["ctx.logCollection<br/>Log collection service"]
+  pkg_knowledge["knowledge"]
+  svc_knowledgeRevisionWriter["ctx.knowledgeRevisionWriter<br/>Knowledge revision writer"]
+  pkg_evaluation["evaluation"]
   pkg_action_cards --> svc_actionCards
   pkg_agent --> svc_agents
   pkg_agent_default_model --> svc_agentDefaultModel
@@ -396,6 +399,7 @@ flowchart LR
   pkg_inspector --> svc_inspector
   pkg_jobs --> svc_jobs
   pkg_jobs_local --> svc_jobs
+  pkg_knowledge --> svc_knowledgeRevisionWriter
   pkg_llm --> svc_llm
   pkg_llm_deepseek --> svc_llm
   pkg_llm_pi_ai --> svc_llm
@@ -535,6 +539,7 @@ flowchart LR
   svc_jobs --> pkg_tool_jobs
   svc_jobs --> pkg_tool_pwsh
   svc_jobs --> pkg_tool_terminal
+  svc_knowledgeRevisionWriter --> pkg_evaluation
   svc_llm --> pkg_agent_loop
   svc_llm --> pkg_compaction_basic
   svc_lsp --> pkg_tool_lsp
@@ -761,5 +766,6 @@ flowchart LR
 | `ctx.channelSessions` | `service` | `channel-gateway` | - | `channel-gateway` | - | Owns live reuse, cold resume, new creation, preset mounting, and disposal for inbound bot conversations; platform adapters submit normalized messages through it. |
 | `ctx.deployment` | `service` | `deployment` | `deployment` | - | - | Runs the build and deployment workflow against a resolved SSH capability instance and records each release. |
 | `ctx.logCollection` | `service` | `log-collection` | `log-collection` | - | - | Owns log collection task records, their access-control grants, and the pull runs that fetch remote files. |
+| `ctx.knowledgeRevisionWriter` | `service` | `knowledge` | `knowledge` | `evaluation` | - | Appends a reviewed evaluation revision to an existing knowledge document when its expected version still matches, and records the publication in the Wiki operation log. |
 
 Maintenance mode: hybrid: services are discovered from Cordis declarations; interface/implementation/consumer roles are classified in `scripts/gen-doc-graphs.ts` with a completeness guard.

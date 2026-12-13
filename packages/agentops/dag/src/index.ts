@@ -28,8 +28,27 @@ export type {
   AgentActivityTimelineType,
   ProjectAgentActivityInput,
 } from './activity.ts'
-export { SqliteRunStore } from './run-store.ts'
-export type { RunListFilter, RunRecord, RunSummary } from './run-store.ts'
+export { DAG_RUN_SCHEMA_VERSION, SqliteRunStore } from './run-store.ts'
+export { RunLifecycleService } from './lifecycle.ts'
+export type {
+  BeginAttemptOptions,
+  RunAttemptEvidenceSnapshot,
+  RunAttemptNodeRecord,
+  RunAttemptRecord,
+  RunAttemptStatus,
+  RunAttemptSubjectRole,
+  RunListFilter,
+  RunNodeAttemptRecord,
+  RunNodeAttemptStatus,
+  RunNodeDurability,
+  RunNodePhaseSpan,
+  RunOutboxRecord,
+  RunRecord,
+  RunSummary,
+  RunTrustedEvidenceClaim,
+  SettleRunNodeAttemptInput,
+  StartRunNodeAttemptInput,
+} from './run-store.ts'
 export {
   createRunActivityHandler,
   registerRunActivityRoute,

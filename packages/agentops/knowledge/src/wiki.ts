@@ -83,7 +83,7 @@ export interface WikiPage {
 /** One append-only wiki maintenance event. */
 export interface WikiOperation {
   readonly id: number
-  readonly action: 'draft.create' | 'draft.check' | 'wiki.publish' | 'draft.archive' | 'category.create' | 'category.review'
+  readonly action: 'draft.create' | 'draft.check' | 'wiki.publish' | 'draft.archive' | 'category.create' | 'category.review' | 'evaluation.revision.publish'
   readonly draftId: string | null
   readonly pageId: string | null
   readonly detail: Readonly<Record<string, unknown>>

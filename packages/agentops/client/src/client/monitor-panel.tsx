@@ -89,6 +89,16 @@ interface AgentDirectory {
   entries: AgentSummary[]
 }
 
+/** One live Agent activity row from the monitor endpoint. */
+interface AgentActivity {
+  agentPreset: string
+  sessionId: string
+  title: string
+  running: boolean
+  isSubagent: boolean
+  updatedAt: number
+}
+
 interface TaskEvent {
   seq: number
   taskId: string
@@ -266,6 +276,7 @@ export function MonitorPanel(): ReactElement {
   const [activityError, setActivityError] = useState('')
   const [activityLoading, setActivityLoading] = useState(true)
   const [agentWorkflows, setAgentWorkflows] = useState<ReadonlyMap<string, readonly string[]>>(new Map())
+  const [activities, setActivities] = useState<AgentActivity[]>([])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -311,6 +322,28 @@ export function MonitorPanel(): ReactElement {
         setAgentsLoading(false)
       })
     return () => { controller.abort() }
+  }, [])
+
+  useEffect(() => {
+    let cancelled = false
+
+    const loadActivityFeed = async (): Promise<void> => {
+      try {
+        const response = await fetch('/api/agentops/monitor/agent-activity', { credentials: 'include' })
+        if (!response.ok) return
+        const payload = await response.json() as { activities?: AgentActivity[] }
+        if (!cancelled) setActivities(Array.isArray(payload.activities) ? payload.activities : [])
+      } catch {
+        // Keep the last known activity rather than blanking the cards.
+      }
+    }
+
+    void loadActivityFeed()
+    const timer = window.setInterval(() => { void loadActivityFeed() }, 5000)
+    return () => {
+      cancelled = true
+      window.clearInterval(timer)
+    }
   }, [])
 
   useEffect(() => {
@@ -400,6 +433,7 @@ export function MonitorPanel(): ReactElement {
 
       <AgentStatusGrid
         agents={agents}
+        activities={activities}
         agentWorkflows={agentWorkflows}
         error={agentsError}
         loading={agentsLoading}
@@ -690,18 +724,21 @@ function UsageHeatmapCard({
 
 function AgentStatusGrid({
   agents,
+  activities,
   agentWorkflows,
   error,
   loading,
   runtimeAvailable,
 }: {
   agents: AgentDirectory | null
+  activities: readonly AgentActivity[]
   agentWorkflows: ReadonlyMap<string, readonly string[]>
   error: string
   loading: boolean
   runtimeAvailable: boolean
 }): ReactElement {
   const entries = agents?.entries ?? []
+  const runningCount = activities.filter(item => item.running).length
 
   return (
     <section className="ao-monitor__card ao-monitor__agents" aria-label="Agent 状态">
@@ -710,7 +747,11 @@ function AgentStatusGrid({
           <h2 className="ao-monitor__section-title">Agent 状态</h2>
           <p className="ao-monitor__section-subtitle">Agent 定义 + DSH 工作流运行历史</p>
         </div>
-        <span className="ao-monitor__neutral-pill">{runtimeAvailable ? '实时状态已采集' : '实时状态未采集'} · {entries.length} 总计</span>
+        <span className="ao-monitor__neutral-pill">
+          {runtimeAvailable
+            ? `${runningCount > 0 ? `${runningCount} 个正在执行` : '当前空闲'} · ${entries.length} 总计`
+            : '运行状态不可用'}
+        </span>
       </div>
 
       {error !== '' && <div className="ao-monitor__inline-error" role="alert">Agent 列表加载失败：{error}</div>}
@@ -729,6 +770,7 @@ function AgentStatusGrid({
             <AgentCard
               key={agent.id}
               agent={agent}
+              activity={activities.find(item => item.agentPreset === agent.id) ?? null}
               referencedWorkflows={agentWorkflows.get(agent.id) ?? []}
             />
           ))}
@@ -736,7 +778,7 @@ function AgentStatusGrid({
       )}
 
       <p className="ao-monitor__section-note">
-        工作流型 Agent 的运行数、完成/失败数和最近运行时间来自 DSH 持久化工作流运行记录；技能型 Agent 没有固定工作流绑定，不展示推测值。实时健康状态仍未采集。
+        Agent 状态来自 DSH 会话控制器的实时运行列表，每 5 秒刷新；运行中的 Agent 会在卡片上显示正在执行的任务气泡。完成/失败/最近时间来自持久化工作流运行记录，仅对绑定了工作流的 Agent 展示。
       </p>
     </section>
   )
@@ -744,9 +786,11 @@ function AgentStatusGrid({
 
 function AgentCard({
   agent,
+  activity,
   referencedWorkflows,
 }: {
   agent: AgentSummary
+  activity: AgentActivity | null
   referencedWorkflows: readonly string[]
 }): ReactElement {
   const [stats, setStats] = useState<AgentRunStats | null>(null)
@@ -788,8 +832,8 @@ function AgentCard({
     }
   }, [workflowIds])
 
-  const runtime = agentRuntimeText(workflowIds, stats, statsLoading, statsError)
-  const latest = stats?.latest === undefined ? '—' : formatTimestamp(stats.latest.startedAt, false)
+  const runtime = agentLiveStatus(activity)
+  const latest = statsLoading && stats === null ? '加载中…' : stats?.latest === undefined ? '—' : formatTimestamp(stats.latest.startedAt, false)
 
   return (
     <article
@@ -807,6 +851,19 @@ function AgentCard({
           {runtime.detail === '' ? null : <span>{runtime.detail}</span>}
         </div>
       </div>
+
+      {activity === null ? null : (
+        <div
+          className={`ao-monitor__agent-bubble${activity.running ? ' is-running' : ''}${activity.isSubagent ? ' is-subagent' : ''}`}
+          title={activity.title || '正在执行'}
+        >
+          <span className="ao-monitor__agent-bubble-tail" aria-hidden="true" />
+          <span className="ao-monitor__agent-bubble-label">
+            {activity.isSubagent ? '子代理' : activity.running ? '执行中' : '最近'}
+          </span>
+          <span className="ao-monitor__agent-bubble-text">{activity.title || '正在执行任务…'}</span>
+        </div>
+      )}
 
       <div className="ao-monitor__agent-tags">
         <span className="ao-monitor__mono" title={agent.model || '模型未标注'}>{agent.model || '模型未标注'}</span>
@@ -826,6 +883,7 @@ function AgentCard({
           <AgentStat label="最近" value={latest} />
         </div>
       )}
+      {statsError === '' ? null : <div className="ao-monitor__inline-error" role="alert">运行统计加载失败：{statsError}</div>}
     </article>
   )
 }
@@ -961,31 +1019,18 @@ function sourceLabel(value: string): string {
   return value === 'yaml' ? 'Agent YAML' : displayUnknown(value)
 }
 
-function agentRuntimeText(
-  workflowIds: readonly string[],
-  stats: AgentRunStats | null,
-  loading: boolean,
-  error: string,
-): { readonly title: string; readonly detail: string; readonly tone: 'neutral' | 'info' | 'success' | 'warning' | 'error' } {
-  if (workflowIds.length === 0) {
-    return { title: '技能型', detail: '', tone: 'neutral' }
-  }
-  if (loading && stats === null) {
-    return { title: '加载运行记录…', detail: '', tone: 'neutral' }
-  }
-  if (error !== '') {
-    return { title: '运行记录加载失败', detail: error, tone: 'error' }
-  }
-  if (stats === null || stats.total === 0) {
-    return { title: '暂无运行记录', detail: '', tone: 'neutral' }
-  }
-  if (stats.running > 0) {
-    return { title: `${stats.running} 个运行中`, detail: '', tone: 'info' }
-  }
-  if (stats.failed > 0) {
-    return { title: '有失败记录', detail: '', tone: 'warning' }
-  }
-  return { title: '运行正常', detail: '', tone: 'success' }
+/**
+ * One Agent's live status: running when the session controller reports an
+ * active session for this preset, idle otherwise.
+ * @param activity - live activity row for this Agent, if any.
+ * @returns the status label and tone shown on the card.
+ */
+function agentLiveStatus(
+  activity: AgentActivity | null,
+): { readonly title: string; readonly detail: string; readonly tone: 'neutral' | 'info' } {
+  return activity?.running === true
+    ? { title: '运行中', detail: '', tone: 'info' }
+    : { title: '空闲', detail: '', tone: 'neutral' }
 }
 
 function buildTrend(monitor: MonitorResponse | null): TrendDay[] {

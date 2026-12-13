@@ -58,10 +58,16 @@ native/system/test/bin/
 # Local tool artifacts and internal reports
 .playwright-cli/
 .workbuddy/
+.tmp/
+.tmp-captcha/
+# Test scratch directories left in the repository root by interrupted runs.
+/.dsh-sdk-client-relcwd-*/
+/undefined/
 assets/supagent-video-script-illustrations/
 reports/
 
 # Runtime databases, logs, and credentials
+packages/agentops/deploy/data/
 *.db
 *.db-*
 *.sqlite

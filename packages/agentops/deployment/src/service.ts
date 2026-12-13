@@ -326,8 +326,9 @@ export class DeploymentService {
   }
 
   async #verifyArtifact(config: DeploymentInstanceConfig, mode: DeploymentMode): Promise<VerifiedArtifact> {
-    const manifestPath = resolveContained(config.artifact.localRoot, config.artifact.manifest)
-    const digestPath = resolveContained(config.artifact.localRoot, config.artifact.manifestDigest)
+    const artifactRoot = await this.#artifactRoot(config)
+    const manifestPath = resolveContained(artifactRoot, config.artifact.manifest)
+    const digestPath = resolveContained(artifactRoot, config.artifact.manifestDigest)
     const bytes = await readFile(manifestPath).catch((error: unknown) => {
       throw new DeploymentError('DEPLOYMENT_MANIFEST_INVALID', `release manifest is missing: ${config.artifact.manifest}`, { cause: error })
     })
@@ -354,7 +355,7 @@ export class DeploymentService {
     for (const relative of required) {
       const entry = declared.get(relative)
       if (entry === undefined) throw new DeploymentError('DEPLOYMENT_ARTIFACT_INVALID', `manifest does not declare required file ${relative}`)
-      const localPath = resolveContained(config.artifact.localRoot, relative)
+      const localPath = resolveContained(artifactRoot, relative)
       const info = await stat(localPath).catch((error: unknown) => {
         throw new DeploymentError('DEPLOYMENT_ARTIFACT_INVALID', `required artifact is missing: ${relative}`, { cause: error })
       })
@@ -366,6 +367,15 @@ export class DeploymentService {
       files.push({ relativePath: relative, localPath, remotePath, sha256, bytes: entry.bytes })
     }
     return { manifest, manifestDigest: digest, files }
+  }
+
+  async #artifactRoot(config: DeploymentInstanceConfig): Promise<string> {
+    const containerRoot = config.artifact.containerRoot
+    if (containerRoot !== undefined) {
+      const readable = await stat(containerRoot).then(info => info.isDirectory()).catch(() => false)
+      if (readable) return containerRoot
+    }
+    return config.artifact.localRoot
   }
 
   async #verifyReleaseScript(resolved: ResolvedDeployment, signal: AbortSignal | undefined): Promise<void> {

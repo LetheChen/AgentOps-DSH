@@ -12,7 +12,7 @@ export const zh = {
   'section.observability': '运行监控',
   'panel.capabilityConnectors': '能力与连接器',
   'panel.logs': '日志采集',
-  'panel.deployments': '业务部署',
+  'panel.deployments': '镜像托管',
   'panel.skills': 'Skill 管理',
   'panel.runLog': '运行日志',
   'panel.capabilityAudit': '控制面审计',

@@ -28,7 +28,7 @@ const DEPLOYMENT_KEYS = new Set([
   'artifact', 'environment', 'remote', 'migration', 'health',
 ])
 const BUILD_KEYS = new Set([
-  'schemaVersion', 'instanceId', 'tenantKey', 'ownerDomain', 'access', 'localRoot', 'cwd',
+  'schemaVersion', 'instanceId', 'tenantKey', 'ownerDomain', 'access', 'localRoot', 'containerRoot', 'cwd',
   'command', 'timeoutMs', 'outputs', 'manifest', 'manifestDigest', 'imageName',
 ])
 
@@ -75,7 +75,10 @@ export function parseArtifactBuildConfig(value: Readonly<Record<string, unknown>
   const tenantKey = tenant(value.tenantKey)
   const ownerDomain = text(value.ownerDomain)
   if (ownerDomain === '') invalid('ownerDomain is required')
-  const localRoot = localPath(value.localRoot, 'localRoot')
+  const localRoot = hostPath(value.localRoot, 'localRoot')
+  const containerRoot = value.containerRoot === undefined
+    ? undefined
+    : containerPath(value.containerRoot, 'containerRoot')
   const cwd = relativeDirectory(value.cwd, 'cwd')
   const command = commandArray(value.command, 'command', new Set())
   const timeoutMs = positiveInteger(value.timeoutMs, 'timeoutMs')
@@ -99,6 +102,7 @@ export function parseArtifactBuildConfig(value: Readonly<Record<string, unknown>
     ownerDomain,
     access: { presets },
     localRoot,
+    ...(containerRoot === undefined ? {} : { containerRoot }),
     cwd,
     command,
     timeoutMs,
@@ -167,8 +171,12 @@ function parseAccess(value: unknown): DeploymentAccessConfig {
 
 function parseArtifact(value: unknown): DeploymentArtifactConfig {
   const artifact = object(value, 'artifact')
+  const containerRoot = artifact.containerRoot === undefined
+    ? undefined
+    : containerPath(artifact.containerRoot, 'artifact.containerRoot')
   return {
-    localRoot: localPath(artifact.localRoot, 'artifact.localRoot'),
+    localRoot: hostPath(artifact.localRoot, 'artifact.localRoot'),
+    ...(containerRoot === undefined ? {} : { containerRoot }),
     bundleRoot: relativePath(artifact.bundleRoot, 'artifact.bundleRoot'),
     updateFiles: relativePaths(artifact.updateFiles, 'artifact.updateFiles'),
     firstInstallFiles: relativePaths(artifact.firstInstallFiles, 'artifact.firstInstallFiles'),
@@ -278,10 +286,23 @@ function relativePath(value: unknown, field: string): string {
   return parts.join('/')
 }
 
-function localPath(value: unknown, field: string): string {
+/** Accept either a POSIX container path or a Windows absolute path. */
+function containerPath(value: unknown, field: string): string {
   const raw = text(value)
-  if (raw === '' || raw.includes('\0') || !isAbsolute(raw)) invalid(`${field} must be an absolute path`)
-  return resolve(raw)
+  const windowsAbsolute = /^[A-Za-z]:[\\/]/.test(raw)
+  if (raw === '' || raw.includes('\0') || raw.split('/').includes('..') || (!raw.startsWith('/') && !windowsAbsolute)) {
+    invalid(`${field} must be an absolute POSIX path`)
+  }
+  return raw
+}
+
+function hostPath(value: unknown, field: string): string {
+  const raw = text(value)
+  const windowsAbsolute = /^[A-Za-z]:[\\/]/.test(raw)
+  if (raw === '' || raw.includes('\0') || (!isAbsolute(raw) && !windowsAbsolute)) {
+    invalid(`${field} must be an absolute path`)
+  }
+  return windowsAbsolute ? raw : resolve(raw)
 }
 
 function remotePath(value: unknown, field: string): string {

@@ -54,6 +54,7 @@ export interface AgentDraft {
   readonly allowedTools: readonly string[]
   readonly deniedTools: readonly string[]
   readonly knowledgeBases: readonly string[]
+  readonly requiredSkills: readonly string[]
   readonly timeoutSeconds: string
   readonly maxConcurrentRuns: string
   readonly costUnlimited: boolean
@@ -76,6 +77,7 @@ export type AgentDraftField =
   | 'maxConcurrentRuns'
   | 'costLimitPerRun'
   | 'knowledgeBases'
+  | 'requiredSkills'
   | 'outputFiles'
   | 'tools'
   | 'form'
@@ -174,6 +176,7 @@ export function emptyAgentDraft(): AgentDraft {
     allowedTools: [],
     deniedTools: [],
     knowledgeBases: [],
+    requiredSkills: [],
     timeoutSeconds: '',
     maxConcurrentRuns: '',
     costUnlimited: false,
@@ -205,6 +208,7 @@ export function agentRecordToDraft(record: AgentRecord): AgentDraft {
     allowedTools: [...record.permissions.allowedTools],
     deniedTools: [...record.permissions.deniedTools],
     knowledgeBases: [...(record.knowledgeBases ?? [])],
+    requiredSkills: [...(record.requiredSkills ?? [])],
     timeoutSeconds: record.timeoutSeconds === undefined ? '' : String(record.timeoutSeconds),
     maxConcurrentRuns: record.maxConcurrentRuns === undefined ? '' : String(record.maxConcurrentRuns),
     costUnlimited: record.costLimitPerRun === null,
@@ -269,6 +273,28 @@ export function addKnowledgeBase(draft: AgentDraft, value: string): AgentDraft {
  */
 export function removeKnowledgeBase(draft: AgentDraft, value: string): AgentDraft {
   return { ...draft, knowledgeBases: draft.knowledgeBases.filter(item => item !== value) }
+}
+
+/**
+ * Add one required Skill name once.
+ * @param draft - current editor draft.
+ * @param value - Skill name to append.
+ * @returns a draft with a trimmed unique Skill name.
+ */
+export function addRequiredSkill(draft: AgentDraft, value: string): AgentDraft {
+  const id = value.trim()
+  if (id === '' || draft.requiredSkills.includes(id)) return draft
+  return { ...draft, requiredSkills: [...draft.requiredSkills, id] }
+}
+
+/**
+ * Remove one required Skill name.
+ * @param draft - current editor draft.
+ * @param value - Skill name to remove.
+ * @returns a draft without the Skill name.
+ */
+export function removeRequiredSkill(draft: AgentDraft, value: string): AgentDraft {
+  return { ...draft, requiredSkills: draft.requiredSkills.filter(item => item !== value) }
 }
 
 /**
@@ -339,6 +365,7 @@ export function draftToAgentRecord(draft: AgentDraft): AgentRecord {
   const description = optionalText(draft.description)
   const systemPrompt = optionalText(draft.systemPrompt)
   const knowledgeBases = normalizedTools(draft.knowledgeBases)
+  const requiredSkills = normalizedTools(draft.requiredSkills)
   const timeoutSeconds = optionalNumber(draft.timeoutSeconds)
   const maxConcurrentRuns = optionalNumber(draft.maxConcurrentRuns)
   const cost = draft.costUnlimited
@@ -370,6 +397,7 @@ export function draftToAgentRecord(draft: AgentDraft): AgentRecord {
       deniedTools: normalizedTools(draft.deniedTools),
     },
     ...(knowledgeBases.length === 0 ? {} : { knowledgeBases }),
+    ...(requiredSkills.length === 0 ? {} : { requiredSkills }),
     ...(timeoutSeconds === undefined ? {} : { timeoutSeconds }),
     ...(maxConcurrentRuns === undefined ? {} : { maxConcurrentRuns }),
     ...(cost === undefined ? {} : { costLimitPerRun: cost }),

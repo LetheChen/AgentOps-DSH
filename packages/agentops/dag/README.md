@@ -42,6 +42,12 @@ An Agent preset that owns a workflow mounts this plugin with `ownedWorkflowId` a
 
 `dag_run` records the owning Agent, the executing session, and each node's business role. The run row is written before the first node settles and updated on every settlement, so supervision can show live progress instead of only a terminal snapshot. `list_runs` reads that record, which is how a dispatcher verifies that a workflow actually started rather than inferring it from a reply.
 
+### Execution attempts and source outbox
+
+The run database writes `DAG_RUN_SCHEMA_VERSION = 1` to `PRAGMA user_version`. Opening a v0 database preserves its runs and nodes, adds immutable attempt, attempt-node, node-attempt, and outbox tables, then commits the version. A future version fails instead of opening partially.
+
+`beginRun` creates one immutable `ExecutionAttempt`; a rerun creates the next attempt with parent and root lineage instead of erasing the previous attempt. A terminal `save` snapshots that attempt's node states, updates its evidence digest, and inserts an `execution.settled` source outbox row in the same transaction. Node activations record their durable child Session, `throughSeq`, persistence revision, output digest, and activation/work/durability/teardown spans measured with a monotonic clock. Without durable child evidence the attempt becomes `history_degraded` and emits `execution.degraded` instead.
+
 ### Workflow editor routes
 
 | Route | Behaviour |
@@ -103,7 +109,7 @@ The YAML loader preserves optional node metadata from `name`, `agent`, `business
 |---|---|
 | `src/validate.ts` | Structure checks, cycle detection, and layer computation |
 | `src/engine.ts` | Layered scheduler, per-node subagent runs, cancellation |
-| `src/run-store.ts` | Run and node persistence, filtered paging, and full run records |
+| `src/run-store.ts` | Mutable live progress plus immutable attempts, node snapshots, child-Session evidence, filtered paging, and outbox leases |
 | `src/activity.ts` | Deterministic run-to-collaboration projection for lanes, nodes, edges, and lifecycle events |
 | `src/runs.ts` | Paged run-history and run-detail routes |
 | `src/load.ts` | YAML loading and normalisation |
@@ -145,7 +151,7 @@ Prompt content varies with run inputs and upstream node outputs; this package ma
 - **A crash can leave a run as `running`** — there is no reliable atomic transition to `running`, so later reruns return `run_running` until the persisted state is repaired.
 - **Reruns read the current YAML** — the run store keeps no workflow revision, so a deleted or edited definition cannot be reconstructed and a rerun uses the file currently on disk.
 - **Rerun acceptance is not completion** — a successful route or tool response only means the rerun instruction was queued or executed by that tool call, not that downstream work has finished.
-- **Collaboration projection has no handoff or conversation history** — run storage has neither handoff events nor a run-to-session link, so `handoffs` is empty and the timeline contains no chat messages.
+- **Collaboration projection has no handoff or conversation history** — run storage records node child-Session identity but no handoff events or chat transcript, so `handoffs` is empty and the timeline contains no messages.
 - **Collaboration projection reads the current definition** — the run store does not persist the workflow revision used by a run, so a deleted or edited file cannot be reconstructed from the run alone.
 
 <a id="dev-note"></a>

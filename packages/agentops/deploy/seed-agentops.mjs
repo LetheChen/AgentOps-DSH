@@ -19,6 +19,7 @@ const assetRoot = resolve(here, '..', '..', '..', 'agentops')
 const skillsRoot = resolve(here, '..', 'skills')
 const ASSET_DIRS = ['agents', 'workflows', 'mappings', 'domains']
 const ASSET_TREES = ['actors']
+const ASSET_RECURSIVE_DIRS = ['evaluation']
 
 /**
  * Copy every YAML asset under the repository's `agentops/agents`,
@@ -89,6 +90,28 @@ export function seedAgentOps(options = {}) {
         if (!dryRun) copyFileSync(join(sourceTree, file), target)
         copied.push(relative)
       }
+    }
+  }
+
+  for (const relativeDir of ASSET_RECURSIVE_DIRS) {
+    const sourceDir = join(assetRoot, relativeDir)
+    if (!existsSync(sourceDir)) throw new Error(`缺少迁移资产目录：${sourceDir}`)
+    const files = listFilesRecursive(sourceDir)
+    if (files.length === 0) throw new Error(`迁移资产目录为空：${sourceDir}`)
+    const targetDir = join(targetRoot, relativeDir)
+    if (!dryRun) mkdirSync(targetDir, { recursive: true })
+    for (const relative of files) {
+      const display = `${relativeDir}/${relative.replaceAll('\\', '/')}`
+      const target = join(targetDir, relative)
+      if (existsSync(target) && !force) {
+        skipped.push(display)
+        continue
+      }
+      if (!dryRun) {
+        mkdirSync(dirname(target), { recursive: true })
+        copyFileSync(join(sourceDir, relative), target)
+      }
+      copied.push(display)
     }
   }
 

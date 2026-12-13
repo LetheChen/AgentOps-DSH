@@ -108,7 +108,7 @@ void test('nodePrompt 声明输出端口协议，并保留输入、上游 JSON �
   assert.match(text, /输出端口/)
   assert.match(text, /answer/)
   assert.match(text, /metadata/)
-  assert.match(text, /最终回复必须是一个 JSON 对象/)
+  assert.match(text, /调用 structured_output 工具提交最终结果/)
   assert.match(text, /运行输入/)
   assert.match(text, /迁移/)
   assert.match(text, /prev/)
@@ -201,6 +201,14 @@ void test('subagent 执行器：优先使用 structured，并拒绝缺端口、�
     }, { runId: 'r', inputs: {}, iteration: 1, upstream: {} }),
     /节点 invalid-node.*JSON/,
   )
+})
+
+void test('subagent 执行器：兼容未调用 structured_output 但文本端口合法的完成结果', async () => {
+  const fallback = fakeRuntime(() => ({ stop: 'error' }))
+  const outputs = await createSubagentExecutor(fallback.runtime, {}, () => parent)({
+    id: 'text-fallback', type: 'agent', agentRef: 'owner', outputs: { answer: '' }, after: [],
+  }, { runId: 'r', inputs: {}, iteration: 1, upstream: {} })
+  assert.deepEqual(outputs, { answer: 'done:text-fallback' })
 })
 
 void test('subagent 执行器：节点使用自己的 Agent、模型、角色提示词与超时', async () => {
@@ -682,6 +690,13 @@ void test('dag_rerun 复用 runId 与 inputs，重跑节点并保留上游输出
       assert.deepEqual(record.state.inputs, { topic: '迁移' })
       assert.equal(record.state.nodes.a?.attempts, 1)
       assert.equal(record.state.nodes.b?.attempts, 2)
+      const attempts = store.listAttempts(first.runId)
+      assert.deepEqual(attempts.map(item => item.status), ['history_degraded', 'history_degraded'])
+      assert.equal(attempts[0]?.rootAttemptId, attempts[0]?.attemptId)
+      assert.equal(attempts[1]?.parentAttemptId, attempts[0]?.attemptId)
+      assert.equal(attempts[1]?.rootAttemptId, attempts[0]?.attemptId)
+      assert.equal(store.listOutbox().length, 2)
+      assert.deepEqual(store.listOutbox().map(item => item.eventType), ['execution.degraded', 'execution.degraded'])
     } finally {
       store.close()
     }

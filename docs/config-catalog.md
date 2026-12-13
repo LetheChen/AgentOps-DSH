@@ -4914,6 +4914,7 @@ Imported as libraries by other packages; a `cordis.yml` cannot load them.
 | `@agentops/dsh-dag` | — | [`packages/agentops/dag/src/index.ts`](../packages/agentops/dag/src/index.ts) |
 | `@agentops/dsh-db` | — | [`packages/agentops/db/src/index.ts`](../packages/agentops/db/src/index.ts) |
 | `@agentops/dsh-deployment` | — | [`packages/agentops/deployment/src/index.ts`](../packages/agentops/deployment/src/index.ts) |
+| `@agentops/dsh-evaluation` | — | [`packages/agentops/evaluation/src/index.ts`](../packages/agentops/evaluation/src/index.ts) |
 | `@agentops/dsh-host` | — | [`packages/agentops/host/src/index.ts`](../packages/agentops/host/src/index.ts) |
 | `@agentops/dsh-knowledge` | — | [`packages/agentops/knowledge/src/index.ts`](../packages/agentops/knowledge/src/index.ts) |
 | `@agentops/dsh-log-collection` | — | [`packages/agentops/log-collection/src/index.ts`](../packages/agentops/log-collection/src/index.ts) |

@@ -400,6 +400,7 @@
       "@agentops/dsh-host": ["./packages/agentops/host/src"],
       "@agentops/dsh-knowledge": ["./packages/agentops/knowledge/src"],
       "@agentops/dsh-dag": ["./packages/agentops/dag/src"],
+      "@agentops/dsh-evaluation": ["./packages/agentops/evaluation/src"],
       "@agentops/dsh-task": ["./packages/agentops/task/src"],
       "@agentops/dsh-vault": ["./packages/agentops/vault/src"],
       "@agentops/dsh-log-collection": ["./packages/agentops/log-collection/src"],

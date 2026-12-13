@@ -16,6 +16,7 @@ import type { WorkflowKey } from './locales.js'
 import type { MenuKey } from './menu-locales.js'
 import type { RunHistoryKey } from './run-history-locales.js'
 import type { SecurityKey } from './security-locales.js'
+import type { EvaluationKey } from './evaluation-locales/index.js'
 import type { TaskMenuKey } from './task-locales.js'
 
 /** The dictionary entry behind a sidebar label. */
@@ -27,6 +28,7 @@ export type AgentOpsMenuLabel =
   | { readonly namespace: 'agentopsCollaboration'; readonly key: CollaborationKey }
   | { readonly namespace: 'agentopsRuns'; readonly key: RunHistoryKey }
   | { readonly namespace: 'agentopsSecurity'; readonly key: SecurityKey }
+  | { readonly namespace: 'agentopsEvaluation'; readonly key: EvaluationKey }
 
 /** The glyph a sidebar entry renders. */
 export type AgentOpsMenuIcon =
@@ -54,6 +56,7 @@ export type AgentOpsMenuIcon =
   | 'skills'
   | 'vault'
   | 'capability'
+  | 'evaluation'
 
 /** A collapsible group of sidebar entries. */
 export interface AgentOpsMenuSection {
@@ -90,6 +93,9 @@ export const TASK_MANAGEMENT_SECTION_ID = 'task-management'
 /** Section holding the read-only security administration surfaces. */
 export const SECURITY_MANAGEMENT_SECTION_ID = 'security-management'
 
+/** Section holding execution evaluation and knowledge-improvement surfaces. */
+export const EVALUATION_CENTER_SECTION_ID = 'evaluation-center'
+
 /** Section holding runtime observability surfaces. */
 export const OBSERVABILITY_SECTION_ID = 'observability'
 
@@ -115,6 +121,12 @@ export const AGENTOPS_MENU_SECTIONS: readonly AgentOpsMenuSection[] = [
     order: 53,
     defaultOpen: true,
     label: { namespace: 'agentopsTasks', key: 'section.label' },
+  },
+  {
+    id: EVALUATION_CENTER_SECTION_ID,
+    order: 56.5,
+    defaultOpen: true,
+    label: { namespace: 'agentopsEvaluation', key: 'section.label' },
   },
   {
     id: OBSERVABILITY_SECTION_ID,
@@ -194,6 +206,13 @@ export const AGENTOPS_MENU_ROWS: readonly AgentOpsMenuRow[] = [
     section: TASK_MANAGEMENT_SECTION_ID,
     label: { namespace: 'agentopsTasks', key: 'panel.taskInbox' },
     icon: 'taskInbox',
+  },
+  {
+    id: 'agentops-evaluation',
+    order: 56.6,
+    section: EVALUATION_CENTER_SECTION_ID,
+    label: { namespace: 'agentopsEvaluation', key: 'menu.label' },
+    icon: 'evaluation',
   },
   {
     id: 'agentops-monitor',

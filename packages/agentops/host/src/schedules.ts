@@ -24,6 +24,7 @@ export interface ScheduleSummary {
   id: string
   name: string
   workflowId: string
+  agentPreset: string
   cron: string
   timezone: string
   inputs: Record<string, unknown>
@@ -41,6 +42,7 @@ export interface ScheduleInput {
   readonly id: string
   readonly name: string
   readonly workflowId: string
+  readonly agentPreset: string
   readonly cron: string
   readonly timezone: string
   readonly inputs: Record<string, unknown>
@@ -51,6 +53,7 @@ interface RawSchedule {
   id?: unknown
   name?: unknown
   workflow_id?: unknown
+  agent_preset?: unknown
   cron?: unknown
   timezone?: unknown
   inputs?: unknown
@@ -65,6 +68,7 @@ interface RawSchedule {
 
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/
 const WORKFLOW_PATTERN = /^[a-z0-9][a-z0-9._-]{0,127}$/
+const AGENT_PATTERN = /^[a-z0-9][a-z0-9._-]{0,127}$/
 const DEFAULT_TIMEZONE = 'Asia/Shanghai'
 
 /**
@@ -92,6 +96,7 @@ export function readSchedules(file: string): { file: string; entries: ScheduleSu
       id,
       name: asString(record.name) ?? id,
       workflowId: asString(record.workflow_id) ?? '',
+      agentPreset: asString(record.agent_preset) ?? '',
       cron,
       timezone: asString(record.timezone) ?? DEFAULT_TIMEZONE,
       inputs: objectOf(record.inputs),
@@ -121,6 +126,7 @@ export function writeSchedules(file: string, entries: readonly ScheduleSummary[]
       id: entry.id,
       name: entry.name,
       workflow_id: entry.workflowId,
+      agent_preset: entry.agentPreset,
       cron: entry.cron,
       timezone: entry.timezone,
       inputs: entry.inputs,
@@ -148,6 +154,7 @@ export function validateScheduleInput(input: ScheduleInput): string[] {
   if (!ID_PATTERN.test(input.id)) errors.push('id 必须是 1-64 位字母、数字、点、下划线或连字符')
   if (input.name.trim() === '') errors.push('name 不能为空')
   if (!WORKFLOW_PATTERN.test(input.workflowId)) errors.push('workflow_id 格式不合法')
+  if (!AGENT_PATTERN.test(input.agentPreset)) errors.push('agent_preset 格式不合法')
   if (!validTimezone(input.timezone)) errors.push('timezone 必须是有效的 IANA 时区')
   errors.push(...validateCron(input.cron).map(error => `cron: ${error}`))
   return errors
@@ -272,6 +279,16 @@ export class ScheduleRuntime {
       this.#record(id, { lastRunAt: now.toISOString(), lastStatus: 'failed', lastError: `workflow ${entry.workflowId} 不存在`, lastSessionId: null })
       throw new Error(`workflow ${entry.workflowId} 不存在`)
     }
+    let agentPreset = entry.agentPreset.trim()
+    if (agentPreset === '') {
+      const inferred = inferWorkflowAgentPreset(this.#workflowDir, entry.workflowId)
+      if (inferred === undefined) {
+        const message = `schedule ${id} 缺少 agent_preset，且无法从 workflow ${entry.workflowId} 推断唯一 Agent`
+        this.#record(id, { lastRunAt: now.toISOString(), lastStatus: 'failed', lastError: message, lastSessionId: null })
+        throw new Error(message)
+      }
+      agentPreset = inferred
+    }
     const controller = this.#controller()
     if (controller === undefined) {
       this.#record(id, { lastRunAt: now.toISOString(), lastStatus: 'failed', lastError: 'sessionController 不可用', lastSessionId: null })
@@ -280,13 +297,13 @@ export class ScheduleRuntime {
     this.#record(id, { lastRunAt: now.toISOString(), lastStatus: 'starting', lastError: null, lastSessionId: null })
     let sessionId = ''
     try {
-      const created = await controller.create({ agentPreset: 'agentops' })
+      const created = await controller.create({ agentPreset })
       sessionId = created.sessionId
       const request: SessionPromptRequest = {
         requestId: brandString<SessionRequestId>(randomUUID()),
         sessionId: created.sessionId,
         mode: 'queue',
-        content: [{ type: 'text', text: triggerPrompt(entry, origin) }],
+        content: [{ type: 'text', text: triggerPrompt(entry, origin, agentPreset) }],
         clientTimeZone: entry.timezone,
       }
       await controller.prompt(request, new AbortController().signal)
@@ -350,6 +367,7 @@ function scheduleMutationHandler(file: string) {
         id,
         name: stringField(body, 'name'),
         workflowId: stringField(body, 'workflow_id'),
+        agentPreset: stringField(body, 'agent_preset'),
         cron: stringField(body, 'cron'),
         timezone: stringField(body, 'timezone'),
         inputs: objectOf(body.inputs),
@@ -416,14 +434,44 @@ function scheduleRunHandler(file: string, runtime: ScheduleRuntime) {
   }
 }
 
-function triggerPrompt(entry: ScheduleSummary, origin: 'schedule' | 'manual'): string {
+function triggerPrompt(entry: ScheduleSummary, origin: 'schedule' | 'manual', agentPreset: string): string {
   return [
-    `请用 dag_run 工具运行 AgentOps 工作流 ${entry.workflowId}。`,
+    `你是定时计划 ${entry.id} 的执行器（Agent preset: ${agentPreset}）。`,
+    `只调用一次 dag_run 工具运行 AgentOps 工作流 ${entry.workflowId}。`,
     `触发来源：${origin === 'manual' ? '用户手动立即运行' : `定时计划 ${entry.id} (${entry.cron} ${entry.timezone})`}`,
     '运行输入（JSON）：',
     JSON.stringify(entry.inputs),
-    '执行完成后，把每个节点的状态与产物摘要写回本会话。',
+    '执行完成后只汇报本次 dag_run 的最终状态、节点摘要和产物，然后结束。',
+    '禁止调用 dag_rerun；禁止运行其他工作流；禁止查询 SQL、操作浏览器或写入知识库；禁止猜测节点名或进行额外排障。',
   ].join('\n')
+}
+
+function inferWorkflowAgentPreset(directory: string, workflowId: string): string | undefined {
+  if (!existsSync(directory)) return undefined
+  for (const name of readdirSync(directory)) {
+    if (!name.endsWith('.yaml') && !name.endsWith('.yml')) continue
+    try {
+      const doc = load(readFileSync(join(directory, name), 'utf8')) as {
+        workflow_id?: unknown
+        id?: unknown
+        nodes?: unknown
+      } | undefined
+      if (doc === undefined) continue
+      const id = typeof doc.workflow_id === 'string' ? doc.workflow_id : typeof doc.id === 'string' ? doc.id : undefined
+      if (id !== workflowId || doc.nodes === null || typeof doc.nodes !== 'object') continue
+      const agents = new Set<string>()
+      for (const node of Object.values(doc.nodes as Record<string, unknown>)) {
+        if (node === null || typeof node !== 'object') continue
+        const agent = (node as { agent?: unknown }).agent
+        if (typeof agent === 'string' && agent.trim() !== '') agents.add(agent.trim())
+      }
+      if (agents.size === 1) return [...agents][0]
+      return undefined
+    } catch {
+      // Invalid workflow files are reported by the workflow catalogue and dag_validate.
+    }
+  }
+  return undefined
 }
 
 function workflowExists(directory: string, workflowId: string): boolean {

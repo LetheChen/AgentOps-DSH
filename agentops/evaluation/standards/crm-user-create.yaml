@@ -1,0 +1,194 @@
+id: crm-user-create
+name: CRM 用户创建评估标准
+version: 1
+taskFamily: crm-user-create
+description: 评估系统运维 Agent 创建 CRM 用户时的工单依据、账号字段填写、组织与权限选择、启用保存和回读验收。
+appliesToAgents:
+  - system_ops
+appliesToWorkflows:
+  - crm-user-create
+skillKeywords:
+  - CRM 用户创建
+  - CRM用户创建
+  - 账号申请 CRM
+  - 创建 CRM 账号
+  - 新建用户
+skillEvidence:
+  version: 1
+  ignoredToolNames:
+    - list_pages
+    - take_snapshot
+    - take_screenshot
+    - read
+    - write
+  mappings:
+    - toolName: web_login_fill
+      actionId: login
+    - toolName: navigate_page
+      actionId: login
+      argumentContains: /login
+    - toolName: click
+      actionId: open-create-user
+      contextContains: 新建用户
+    - toolName: fill_form
+      actionId: fill-account
+      contextContains: 人员编码
+    - toolName: click
+      actionId: select-department
+      contextContains: 部门
+    - toolName: click
+      actionId: select-profile
+      contextContains: 简档
+    - toolName: click
+      actionId: select-role
+      contextContains: 角色
+    - toolName: click
+      actionId: save-user
+      contextContains: 保存
+    - toolName: click
+      actionId: verify
+      contextContains: 启用视图
+manual:
+  documentId: crm-user-create
+  version: 1
+scoring:
+  totalPoints: 100
+  dimensions:
+    - id: outcome
+      label: 业务结果
+      weight: 40
+      maxPoints: 40
+    - id: stepCompliance
+      label: 步骤合规
+      weight: 25
+      maxPoints: 25
+    - id: evidence
+      label: 证据质量
+      weight: 15
+      maxPoints: 15
+    - id: redundancy
+      label: 冗余控制
+      weight: 10
+      maxPoints: 10
+    - id: timeEfficiency
+      label: 耗时效率
+      weight: 10
+      maxPoints: 10
+  rules:
+    - id: verified-outcome
+      label: 启用视图可检索且账号字段正确
+      dimension: outcome
+      points: 5
+      condition: outcome == 100
+      explanation: 回读确认账号存在、启用且工单字段一致时给予结果加分。
+    - id: duplicate-create
+      label: 出现重复创建或重复保存
+      dimension: redundancy
+      points: 15
+      condition: redundantActions >= 1
+      effect: deduct
+    - id: hard-gate-missed
+      label: 目标、保存或验收硬门槛缺失
+      dimension: stepCompliance
+      points: 25
+      condition: hardGateFailed == true
+      effect: deduct
+    - id: efficient-path
+      label: 耗时达到优秀水平
+      dimension: timeEfficiency
+      points: 5
+      condition: timeEfficiency >= 90
+    - id: timing-gap
+      label: 缺少可比耗时证据
+      dimension: evidence
+      points: 5
+      condition: evidenceGaps >= 1
+      effect: deduct
+  minimum: 70
+  target: 85
+  excellent: 95
+  caps:
+    partial: 79
+    failed: 39
+    hardGateFailure: 0
+  calibration:
+    minimumValidRuns: 10
+    windowDays: 30
+variants:
+  - id: cold
+    default: true
+    steps:
+      - actionId: login
+        label: 登录 CRM
+        baselineMs: 4000
+        hardGate: true
+        weight: 1
+      - actionId: open-create-user
+        label: 打开新建用户表单
+        baselineMs: 3000
+        weight: 1
+      - actionId: fill-account
+        label: 按账号申请工单填写账号字段
+        baselineMs: 15000
+        hardGate: true
+        weight: 2
+      - actionId: select-department
+        label: 选择并核对所属部门
+        baselineMs: 8000
+        weight: 2
+      - actionId: select-profile
+        label: 选择与所属公司一致的简档
+        baselineMs: 5000
+        weight: 1
+      - actionId: select-role
+        label: 选择部门员工角色或公司通用角色
+        baselineMs: 8000
+        hardGate: true
+        weight: 2
+      - actionId: save-user
+        label: 启用账号并保存
+        baselineMs: 3000
+        hardGate: true
+        weight: 2
+      - actionId: verify
+        label: 在启用视图和编辑页回读验收
+        baselineMs: 6000
+        hardGate: true
+        weight: 2
+  - id: warm
+    when:
+      sessionReused: true
+    timeFactor: 0.85
+    steps:
+      - actionId: open-create-user
+        label: 打开新建用户表单
+        baselineMs: 3000
+        weight: 1
+      - actionId: fill-account
+        label: 按账号申请工单填写账号字段
+        baselineMs: 15000
+        hardGate: true
+        weight: 2
+      - actionId: select-department
+        label: 选择并核对所属部门
+        baselineMs: 8000
+        weight: 2
+      - actionId: select-profile
+        label: 选择与所属公司一致的简档
+        baselineMs: 5000
+        weight: 1
+      - actionId: select-role
+        label: 选择部门员工角色或公司通用角色
+        baselineMs: 8000
+        hardGate: true
+        weight: 2
+      - actionId: save-user
+        label: 启用账号并保存
+        baselineMs: 3000
+        hardGate: true
+        weight: 2
+      - actionId: verify
+        label: 在启用视图和编辑页回读验收
+        baselineMs: 6000
+        hardGate: true
+        weight: 2

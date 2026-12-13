@@ -1,0 +1,16 @@
+# Bilingual-pair consistency record for guide.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/upgrade-guide/v0.2.1-rc.3/agentops-execution-attempt-schema/guide.md
+/:
+  en: 6e214301264c0067
+  zh: 99738de95dc8695a
+/agentops-execution-attempts-replace-mutable-run-evidence:
+  en: 7680c971ae9fc7f3
+  zh: 0c48d49e9640878d
+/agentops-execution-attempts-replace-mutable-run-evidence/change:
+  en: 7b0c2d118c65a99a
+  zh: 6ee2f011f7743b7b
+/agentops-execution-attempts-replace-mutable-run-evidence/migration:
+  en: 741af3eac03621bc
+  zh: d009777c24ed6e50

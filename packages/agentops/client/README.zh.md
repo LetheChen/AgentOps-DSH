@@ -9,7 +9,7 @@ kind: "package-reference"
 
 ## 概述
 
-Web GUI 里的每个 AgentOps 界面都是本包注册的一个面板。面板直接读取 `/api/agentops/*` 路由并渲染宿主响应；工作流面板还保存当前打开的工作流、YAML 草稿、校验状态、编译预览、Agent 节点库与当前画布选择。`agentopsWorkflows`、`agentopsRuns`、`agentopsCollaboration`、`agentopsSecurity`、`agentopsMenu` 与 `agentopsTasks` locale 命名空间覆盖英语、中文、日语、西班牙语、法语、德语、俄语和葡萄牙语。
+Web GUI 里的每个 AgentOps 界面都是本包注册的一个面板。面板直接读取 `/api/agentops/*` 路由并渲染宿主响应；工作流面板还保存当前打开的工作流、YAML 草稿、校验状态、编译预览、Agent 节点库与当前画布选择。`agentopsWorkflows`、`agentopsRuns`、`agentopsCollaboration`、`agentopsSecurity`、`agentopsEvaluation`、`agentopsMenu` 与 `agentopsTasks` locale 命名空间覆盖英语、中文、日语、西班牙语、法语、德语、俄语和葡萄牙语。
 
 ## 目录
 
@@ -53,6 +53,9 @@ Web GUI 里的每个 AgentOps 界面都是本包注册的一个面板。面板�
 | `src/client/run-history-locales.ts` | 八种已注册语言的运行历史字典 |
 | `src/client/security-api.ts` | 四个只读安全端点的严格解析与请求错误 |
 | `src/client/security-locales.ts` | 八种已注册语言的安全页面字典 |
+| `src/client/evaluation-api.ts` | 评估请求、HTTP 状态错误与纯文本路由失败处理 |
+| `src/client/evaluation-panel.tsx` | 评估概览、标准、绑定、记录、队列与知识修订审核 |
+| `src/client/evaluation-locales/` | 八种已注册语言的评估中心字典 |
 | `src/client/workflow-editor-api.ts` | 读取目录与源码、校验、仅源码编辑、CAS 保存、运行指令和工作流启动的浏览器 fetch 包装与严格响应解析 |
 | `src/client/workflow-editor-logic.ts` | 源码选择、请求顺序与校验的纯函数 |
 | `src/client/workflow-yaml-editor.tsx` | YAML 文本框、行号栏、问题列表与问题跳转 |
@@ -62,7 +65,7 @@ Web GUI 里的每个 AgentOps 界面都是本包注册的一个面板。面板�
 | `src/client/locales.ts` | 八种已注册语言的工作流面板字典 |
 | `src/panel.tsx` | 共享面板外壳 |
 
-侧栏有四个分组和四个顶级面板。**智能体管理**包含协作可视化、工作流管理、Agent 管理与运行历史；**任务管理**包含任务看板与任务报告；**安全管理**包含用户管理、角色与权限、登录会话与 API Token；**系统设置**包含定时计划与凭证管理。知识库、监控中心、会话回放与生成式 UI 保持顶级。生成式 UI 面板渲染 A2UI 表面，包括安全 HTTP(S) 图片和 通过 `present_content` 的 `content_type: "image"` 发布、由宿主服务的内容寻址图片卡片。卡片可用鼠标直接拖动调整顺序，顺序会持久化；重发同一张卡片保持原位置，新卡片追加到末尾。`menu.ts` 是描述这套布局的唯一位置，并标注每条文案背后的字典命名空间与键，因此缺少文案或图标会变成编译错误。
+侧栏有五个分组和四个顶级面板。**智能体管理**包含协作可视化、工作流管理、Agent 管理与运行历史；**任务管理**包含任务看板与任务报告；**评估中心**拥有执行评估、参考标准、评估绑定、任务队列与知识修订；**安全管理**包含用户管理、角色与权限、登录会话与 API Token；**系统设置**包含定时计划与凭证管理。知识库、监控中心、会话回放与生成式 UI 保持顶级。生成式 UI 面板渲染 A2UI 表面，包括安全 HTTP(S) 图片和 通过 `present_content` 的 `content_type: "image"` 发布、由宿主服务的内容寻址图片卡片。卡片可用鼠标直接拖动调整顺序，顺序会持久化；重发同一张卡片保持原位置，新卡片追加到末尾。`menu.ts` 是描述这套布局的唯一位置，并标注每条文案背后的字典命名空间与键，因此缺少文案或图标会变成编译错误。
 
 运行历史与协作可视化描述的是同一批运行。运行历史面板通过一次性交接槽把所选运行交给协作面板，布局同时切换到协作面板，该面板在挂载时认领运行标识。
 

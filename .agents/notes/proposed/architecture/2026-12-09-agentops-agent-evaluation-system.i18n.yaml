@@ -1,0 +1,85 @@
+# Bilingual-pair consistency record for 2026-12-09-agentops-agent-evaluation-system.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write .agents/notes/proposed/architecture/2026-12-09-agentops-agent-evaluation-system.md
+/agent-note-agentops-evaluation-standards-agent-discovery-and-knowledge-revision:
+  en: cb0e67261bfb33ac
+  zh: 720d976964d0655e
+/agent-note-agentops-evaluation-standards-agent-discovery-and-knowledge-revision/problem:
+  en: 0f611ba886d434f5
+  zh: 1774dd72af7c2223
+/agent-note-agentops-evaluation-standards-agent-discovery-and-knowledge-revision/proposal:
+  en: dff8cc185dce12b7
+  zh: dda72dc5d8b8c421
+/agent-note-agentops-evaluation-standards-agent-discovery-and-knowledge-revision/proposal/task-center-boundary:
+  en: 266b02ad03dc797a
+  zh: ce8472e16336ed8f
+/agent-note-agentops-evaluation-standards-agent-discovery-and-knowledge-revision/proposal/source-execution-identity-and-evidence-boundary:
+  en: c88669ee351294f4
+  zh: a51d54d1d259dac9
+/agent-note-agentops-evaluation-standards-agent-discovery-and-knowledge-revision/proposal/run-lifecycle-terminality:
+  en: b85d6ec2e4e1eb60
+  zh: ce22870a924d8783
+/agent-note-agentops-evaluation-standards-agent-discovery-and-knowledge-revision/proposal/source-owned-completion-outbox:
+  en: 2114376d56b3052f
+  zh: 52588a65fd431615
+/agent-note-agentops-evaluation-standards-agent-discovery-and-knowledge-revision/proposal/separate-evaluation-domain:
+  en: acabca2e13a3a1fa
+  zh: 3524da14570cb7ac
+/agent-note-agentops-evaluation-standards-agent-discovery-and-knowledge-revision/proposal/trusted-precondition-contract:
+  en: c8761a2534048bfc
+  zh: 1f2b14e948ea6d3f
+/agent-note-agentops-evaluation-standards-agent-discovery-and-knowledge-revision/proposal/agent-preset-discovery-and-dispatch:
+  en: 138b007f72d89392
+  zh: 5e216815d1125c54
+/agent-note-agentops-evaluation-standards-agent-discovery-and-knowledge-revision/proposal/evaluation-standards-are-the-single-scoring-authority:
+  en: 50dd3f4b2ed5b099
+  zh: 1e385958979199e1
+/agent-note-agentops-evaluation-standards-agent-discovery-and-knowledge-revision/proposal/action-spans-and-normalization:
+  en: 758be1808c01852f
+  zh: aae40712a886a1bc
+/agent-note-agentops-evaluation-standards-agent-discovery-and-knowledge-revision/proposal/conditional-alignment-and-duration-scoring:
+  en: bacc7e6510ae4d51
+  zh: 9ba2b74a5c61ebe2
+/agent-note-agentops-evaluation-standards-agent-discovery-and-knowledge-revision/proposal/outcome-process-evidence-and-standard-validity:
+  en: 5f8bf4f24fc21537
+  zh: e8672f391554830c
+/agent-note-agentops-evaluation-standards-agent-discovery-and-knowledge-revision/proposal/scoring-calibration-and-adjudication:
+  en: a6dccd55944e244f
+  zh: c01f057f714cd964
+/agent-note-agentops-evaluation-standards-agent-discovery-and-knowledge-revision/proposal/evaluator-steward-jobs-workflows-and-schedules:
+  en: bdb6132201bbfd29
+  zh: 8315e8acba618ae0
+/agent-note-agentops-evaluation-standards-agent-discovery-and-knowledge-revision/proposal/dependency-readiness-and-failure-attribution:
+  en: 46626da90cc34bc8
+  zh: 6569d6f3d4802321
+/agent-note-agentops-evaluation-standards-agent-discovery-and-knowledge-revision/proposal/data-model-and-apis:
+  en: d9f7e0ad3e75a9a1
+  zh: f9c49e57bc1d263c
+/agent-note-agentops-evaluation-standards-agent-discovery-and-knowledge-revision/proposal/web-evaluation-surface:
+  en: 7d9ff97871fa49f5
+  zh: 9fe3febbf635ed5d
+/agent-note-agentops-evaluation-standards-agent-discovery-and-knowledge-revision/proposal/knowledge-assets-and-revision:
+  en: bf872ac35bb96aaf
+  zh: f9bfa1a2072c2a20
+/agent-note-agentops-evaluation-standards-agent-discovery-and-knowledge-revision/proposal/security-backup-migration-and-operation:
+  en: 98fd01b89774a269
+  zh: 5e618dd98cbff1eb
+/agent-note-agentops-evaluation-standards-agent-discovery-and-knowledge-revision/proposal/delivery-order:
+  en: 8878e0a280350f08
+  zh: 625cc27d528ed074
+/agent-note-agentops-evaluation-standards-agent-discovery-and-knowledge-revision/alternatives-considered:
+  en: d9db62aa64add075
+  zh: 0c178f66c6c420f7
+/agent-note-agentops-evaluation-standards-agent-discovery-and-knowledge-revision/acceptance-criteria:
+  en: 26911898ffeba8be
+  zh: f8c63d590f5fb286
+/agent-note-agentops-evaluation-standards-agent-discovery-and-knowledge-revision/acceptance-criteria/delivered-in-this-implementation:
+  en: 05c08b7f2ccc8018
+  zh: dc0cba27cd890769
+/agent-note-agentops-evaluation-standards-agent-discovery-and-knowledge-revision/acceptance-criteria/later-production-phases:
+  en: 6e83a95ea81c3bcb
+  zh: bf48ce6e1bb0229f
+/agent-note-agentops-evaluation-standards-agent-discovery-and-knowledge-revision/risks:
+  en: 8e738f6ac62ab6da
+  zh: 3e22ae25eba28251

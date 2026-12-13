@@ -1,10 +1,7 @@
-# AgentOps on DeepSeek Harness — single image for host + Python sidecar.
+# AgentOps on DeepSeek Harness — one image for the Web host and migrated assets.
 #
-# Build context MUST be the repository root (the pnpm workspace), e.g.
-#   docker build -f packages/agentops/deploy/Dockerfile -t agentops-dsh .
-#
-# The image contains the built DSH runtime plus the Python sidecar. Two
-# containers run from it with different commands (see docker-compose.yml).
+# Build context MUST be the repository root:
+#   docker build -f packages/agentops/deploy/Dockerfile -t agentops-dsh:latest .
 
 FROM node:24-bookworm-slim AS base
 
@@ -13,40 +10,49 @@ ENV PNPM_HOME=/pnpm \
     NODE_ENV=production \
     DSH_HOME=/data/dsh \
     AGENTOPS_SIDECAR_HOST=0.0.0.0 \
-    AGENTOPS_SIDECAR_PORT=8791
+    AGENTOPS_SIDECAR_PORT=8791 \
+    NPM_CONFIG_REGISTRY=https://registry.npmmirror.com \
+    COREPACK_NPM_REGISTRY=https://registry.npmmirror.com
 
-# Python is required only by the sidecar; keep the install minimal.
+RUN sed -i 's|deb.debian.org|mirrors.aliyun.com|g' /etc/apt/sources.list.d/debian.sources 2>/dev/null || \
+    sed -i 's|deb.debian.org|mirrors.aliyun.com|g' /etc/apt/sources.list 2>/dev/null || true
+
 RUN apt-get update \
-  && apt-get install -y --no-install-recommends python3 python3-pip ca-certificates \
+  && apt-get install -y --no-install-recommends \
+    ca-certificates \
+    python3 \
+    python3-pip \
+    build-essential \
+    git \
   && rm -rf /var/lib/apt/lists/* \
   && corepack enable
 
 WORKDIR /app
 
-# Dependency layer first: it changes far less often than sources.
-COPY pnpm-workspace.yaml package.json pnpm-lock.yaml ./
-COPY packages ./packages
-# Migrated assets are seeded into the runtime DSH_HOME by bootstrap.mjs.
-COPY agentops/agents ./agentops/agents
-COPY agentops/workflows ./agentops/workflows
-COPY agentops/mappings ./agentops/mappings
-COPY agentops/domains ./agentops/domains
-COPY agentops/actors ./agentops/actors
-RUN pnpm install --frozen-lockfile --prod=false
+# The image build has no .git directory. Pass the source commit explicitly so
+# client metadata is reproducible without weakening the source build.
+ARG GIT_COMMIT=0000000
+ENV DSH_CLIENT_COMMIT_HASH=$GIT_COMMIT
 
-# Build the host packages the bundle mounts.
+# The .dockerignore keeps reports, output, local databases, credentials and
+# build residue out of the context. The full workspace is required because the
+# DSH build reads apps, scripts, vendor packages and root TypeScript configs.
+COPY . .
+
+RUN pnpm config set registry https://registry.npmmirror.com
+RUN pnpm install --frozen-lockfile --prod=false --registry=https://registry.npmmirror.com
+RUN pnpm build:native-system
 RUN pnpm build:lib
+RUN pnpm build:web
 
-# Sidecar is stdlib-only; nothing to install.
 ENV AGENTOPS_SIDECAR_DIR=/app
 
-RUN mkdir -p /data/dsh /etc/agentops && chown -R node:node /data /app
+RUN mkdir -p /data/dsh /etc/agentops && chown -R node:node /data
 
 USER node
 
 EXPOSE 3080
 
-# dsh web needs a patch that mounts the AgentOps bundle layers.
 ENV AGENTOPS_PATCH=/etc/agentops/agentops.patch.yml
 
 CMD ["node", "/app/packages/agentops/deploy/bootstrap.mjs"]

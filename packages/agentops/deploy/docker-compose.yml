@@ -4,14 +4,15 @@
 #
 # The image is built from ./Dockerfile (repo root context).
 
-name: agentops
+name: agentops-dsh
 
 services:
   dsh:
     build:
       context: ../../..
       dockerfile: packages/agentops/deploy/Dockerfile
-    image: agentops-dsh:local
+    image: agentops-dsh:latest
+    container_name: agentops-dsh
     command: ["node", "/app/packages/agentops/deploy/bootstrap.mjs"]
     environment:
       DSH_HOME: /data/dsh
@@ -21,20 +22,25 @@ services:
       AGENTOPS_SECURITY_DB: /data/dsh/agentops/security.db
       AGENTOPS_SURFACE_DB: /data/dsh/agentops/surfaces.db
       AGENTOPS_ARCHIVE_DIR: /data/agentops-outputs
+      AGENTOPS_LOG_FILE: /data/dsh/logs/agentops-dsh.log
+      AGENTOPS_TRUSTED_HOSTS: "${AGENTOPS_TRUSTED_HOSTS:-}"
+      AGENTOPS_BUILD_HEARTBEAT_FILE: /data/dsh/agentops/build-agent-heartbeat.json
+      AGENTOPS_BUILD_RUN_COMMAND: "${AGENTOPS_BUILD_RUN_COMMAND:-}"
     ports:
       - "${AGENTOPS_WEB_PORT:-3080}:3080"
     volumes:
-      - agentops-data:/data/dsh
+      - "${AGENTOPS_DSH_DATA_VOLUME:-./data/dsh}:/data/dsh"
       - ./agentops.patch.yml:/etc/agentops/agentops.patch.yml:ro
-      - ${AGENTOPS_ARCHIVE_HOST_DIR:-./agentops-outputs}:/data/agentops-outputs:ro
+      - ./bootstrap.mjs:/app/packages/agentops/deploy/bootstrap.mjs:ro
+      - "${AGENTOPS_OUTPUTS_HOST_DIR:-./data/agentops-outputs}:/data/agentops-outputs:ro"
+      - "${AGENTOPS_AI_PLATFORM_HOST_DIR:-./data/ai-agent-platform}:/data/projects/ai-agent-platform:ro"
+      - "${AGENTOPS_BUILD_QUEUE_HOST_DIR:-./data/build-queue}:/data/dsh/agentops/build-queue"
+      - "${AGENTOPS_BUILD_LOGS_HOST_DIR:-./data/build-logs}:/data/dsh/agentops/build-logs"
     healthcheck:
       # DSH web exposes no /health route: probe the listening port instead.
-      test: ["CMD", "node", "/app/packages/agentops/deploy/healthcheck.mjs", "tcp://127.0.0.1:3080"]
+      test: ["CMD-SHELL", "node /app/packages/agentops/deploy/healthcheck.mjs tcp://$(hostname -i):3080"]
       interval: 30s
       timeout: 5s
       retries: 3
       start_period: 60s
     restart: unless-stopped
-
-volumes:
-  agentops-data:

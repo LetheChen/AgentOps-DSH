@@ -1,0 +1,96 @@
+id: log-patrol
+name: 日志巡检工作流评估标准
+version: 1
+taskFamily: log-patrol
+description: 评估日志巡检工作流完成扫描、异常分析、报告生成和必要通知的结果、步骤合规、证据质量、耗时与冗余。
+agentId: log_analyst
+appliesToAgents:
+  - log_analyst
+appliesToWorkflows:
+  - log-patrol
+scoring:
+  totalPoints: 100
+  dimensions:
+    - id: outcome
+      label: 业务结果
+      weight: 40
+      maxPoints: 40
+    - id: stepCompliance
+      label: 步骤合规
+      weight: 25
+      maxPoints: 25
+    - id: evidence
+      label: 证据质量
+      weight: 15
+      maxPoints: 15
+    - id: redundancy
+      label: 冗余控制
+      weight: 10
+      maxPoints: 10
+    - id: timeEfficiency
+      label: 耗时效率
+      weight: 10
+      maxPoints: 10
+  rules:
+    - id: verified-outcome
+      label: 巡检结果已验证
+      dimension: outcome
+      points: 5
+      condition: outcome == 100
+      explanation: 工作流完成且全部必需节点成功时给予结果加分。
+    - id: hard-gate-missed
+      label: 扫描或报告硬门槛缺失
+      dimension: stepCompliance
+      points: 25
+      condition: hardGateFailed == true
+      effect: deduct
+    - id: duplicate-node
+      label: 重复执行巡检节点
+      dimension: redundancy
+      points: 10
+      condition: redundantActions >= 1
+      effect: deduct
+    - id: efficient-path
+      label: 耗时达到优秀水平
+      dimension: timeEfficiency
+      points: 5
+      condition: timeEfficiency >= 90
+    - id: timing-gap
+      label: 缺少可比耗时证据
+      dimension: evidence
+      points: 5
+      condition: evidenceGaps >= 1
+      effect: deduct
+  minimum: 70
+  target: 85
+  excellent: 95
+  caps:
+    partial: 79
+    failed: 39
+    hardGateFailure: 0
+  calibration:
+    minimumValidRuns: 10
+    windowDays: 30
+variants:
+  - id: standard
+    default: true
+    steps:
+      - actionId: scan
+        label: 扫描增量日志
+        baselineMs: 8000
+        hardGate: true
+        weight: 1
+      - actionId: analyze
+        label: 分析异常
+        baselineMs: 20000
+        weight: 2
+      - actionId: report
+        label: 生成巡检报告
+        baselineMs: 20000
+        hardGate: true
+        weight: 2
+      - actionId: notify
+        label: 必要时推送飞书告警
+        baselineMs: 10000
+        required: false
+        weight: 1

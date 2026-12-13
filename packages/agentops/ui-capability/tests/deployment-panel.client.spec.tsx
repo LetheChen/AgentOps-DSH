@@ -36,6 +36,15 @@ const deployment = {
   status: 'enabled',
   credentialConfigured: false,
 }
+const build = {
+  instanceId: 'build_app',
+  capabilityId: 'artifact-build',
+  name: 'AgentOps-DSH 镜像构建',
+  config: { localRoot: 'E:\\GitHub\\AgentOps-DSH', cwd: 'output\\migration', command: ['bash', './build.sh'], outputs: ['agents-dsh_latest.tar'] },
+  status: 'enabled',
+  credentialConfigured: false,
+}
+
 const tools = [
   { toolId: 'artifact_build', displayName: 'Artifact Build', capabilityId: 'artifact-build', runtimeAvailable: true },
   { toolId: 'deployment_plan', displayName: 'Deployment Plan', capabilityId: 'deployment', runtimeAvailable: true },
@@ -45,18 +54,35 @@ function reply(value: unknown): Response {
   return new Response(JSON.stringify({ ok: true, value }), { headers: { 'content-type': 'application/json' } })
 }
 
-function install(): { readonly bodies: Record<string, unknown>[] } {
+function install(): { readonly bodies: Record<string, unknown>[]; readonly requests: Record<string, unknown>[] } {
   const bodies: Record<string, unknown>[] = []
-  vi.stubGlobal('fetch', vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+  const requests: Record<string, unknown>[] = []
+  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const body = typeof init?.body === 'string' ? JSON.parse(init.body) as Record<string, unknown> : {}
     bodies.push(body)
     const endpoint = typeof body.endpoint === 'string' ? body.endpoint : ''
-    if (endpoint.endsWith('/integrations') && body.method === 'GET') return reply({ integrations: [ssh, deployment] })
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+    if (endpoint.endsWith('/integrations') && body.method === 'GET') return reply({ integrations: [ssh, deployment, build] })
     if (endpoint.endsWith('/tools')) return reply({ tools })
     if (endpoint.endsWith('/integrations') && body.method === 'POST') return reply({})
+    if (url.endsWith('/deployment/build-docker')) {
+      requests.push({ path: 'build-docker', body })
+      return Response.json({ ok: true, available: true, detail: 'server 29.10.1' })
+    }
+    if (url.endsWith('/deployment/build-latest')) {
+      requests.push({ path: 'build-latest', body })
+      return Response.json({
+        ok: true,
+        snapshot: {
+          jobId: 'job-persisted', instanceId: 'build_app', state: 'succeeded',
+          startedAt: '2026-12-12T06:11:32.943Z',
+          lines: [{ line: 'image saved', ts: '2026-12-12T06:11:54.552Z', stream: 'stdout' }],
+        },
+      })
+    }
     return reply({})
   }))
-  return { bodies }
+  return { bodies, requests }
 }
 
 describe('deployment panel', () => {
@@ -120,6 +146,22 @@ describe('deployment panel', () => {
       '--lock-file', '/run/lock/app-release.lock',
     ]))
     expect(remote.rollbackCommand).not.toContain('--image')
+  })
+
+  it('shows a persistent build log and readiness feedback from the build controls', async () => {
+    const { requests } = install()
+    render(<DeploymentPanel />)
+    expect(await screen.findByText('AgentOps-DSH 镜像构建')).toBeTruthy()
+    await waitFor(() => {
+      expect(requests.some(request => request.path === 'build-latest')).toBe(true)
+    })
+
+    fireEvent.click(screen.getAllByRole('button', { name: '查看日志' })[0]!)
+    await waitFor(() => { expect(document.body.textContent).toContain('image saved') })
+
+    fireEvent.click(screen.getByRole('button', { name: '构建准备检查' }))
+    expect(await screen.findByText('构建准备检查通过：宿主 Docker 可用。')).toBeTruthy()
+    expect(requests.filter(request => request.path === 'build-docker').length).toBeGreaterThan(1)
   })
 
   it('shows build-only fields in the separate build instance form', async () => {

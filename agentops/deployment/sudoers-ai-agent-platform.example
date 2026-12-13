@@ -1,0 +1,12 @@
+# /etc/sudoers.d/agentops-ai-agent-platform
+# 部署用户的非交互发布权限：受控脚本 + 部署服务自身需要的三条固定命令。
+# 不要放行 `docker load -i *` / `docker compose *` / `docker tag *`：
+# 这些通配等价于 root 任意文件写或任意容器操作。
+Cmnd_Alias AGENTOPS_AIP_DEPLOY = \
+  /usr/bin/sha256sum /opt/AI_Agent_Platform/platform-deploy.sh, \
+  /opt/AI_Agent_Platform/platform-deploy.sh *, \
+  /usr/local/bin/docker compose version, \
+  /usr/local/bin/docker inspect --format {{.Image}} ai-agent-platform, \
+  /usr/local/bin/docker tag sha256:* ai-agent-platform:backup-*
+
+deploy ALL=(root) NOPASSWD: AGENTOPS_AIP_DEPLOY

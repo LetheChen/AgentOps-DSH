@@ -39,12 +39,15 @@ kind: "package-reference"
 | `src/store.ts` | 生命周期、转换与事件历史 |
 | `src/http.ts` | 任务路由 |
 | `src/tools.ts` | 面向模型的任务工具 |
-| `src/contracts.ts` | 契约快照：21 张表、27 个索引、49 个触发器、37 条路由与 P0/V1 边 |
-| `src/schema.ts` | 上述表/索引/触发器的版本化 DDL（`SCHEMA_VERSION = 1`） |
+| `src/contracts.ts` | 契约快照：40 张表、59 个索引、148 个触发器、58 条路由与 P0/V1 边 |
+| `src/schema.ts` | 上述表/索引/触发器的版本化 DDL（`SCHEMA_VERSION = 4`） |
 | `src/migrate.ts` | 既有库的规划、staging 重建、校验与文件组替换 |
 | `src/service.ts` | `TaskService`：单事务生命周期、版本、认领、回退、关闭门禁、评论、验收、报告、关系、运行幂等与收件箱采集/分诊 |
 | `src/http.ts` | 与服务解耦的路由层：37 条迁移路由全部覆盖 + 2 条 canonical 灵感路由，统一错误映射 |
-| `src/reports.ts` | Markdown 报告文档：原子写入、SHA-256、artifact 登记与导出历史 |\n| `src/mount-rpc.ts` | 把任务面挂到已鉴权的 `/api` RPC 通道（仅 owner） |`n| `src/tools-mount-v1.ts` | preset 内挂载服务化工具的入口，要求目标库处于 `SCHEMA_VERSION` |`n| `src/tools-v1.ts` | 由服务支撑的模型工具：task 的 list/get/create/advance/claim/comment/validate/report_submit/rollback，以及 idea 的 capture/list/triage |
+| `src/reports.ts` | Markdown 报告文档：原子写入、SHA-256、artifact 登记与导出历史 |
+| `src/mount-rpc.ts` | 把任务面挂到已鉴权的 `/api` RPC 通道（仅 owner） |
+| `src/tools-mount-v1.ts` | preset 内挂载服务化工具的入口，要求目标库处于 `SCHEMA_VERSION` |
+| `src/tools-v1.ts` | 由服务支撑的模型工具：task 的 list/get/create/advance/claim/comment/validate/report_submit/rollback，以及 idea 的 capture/list/triage |
 | `src/lifecycle/p0.ts` | P0 五状态与九条边 |
 | `contracts/task-contracts.v1.json` | 生成后入库的快照，用于评审与漂移检测 |
 
@@ -76,6 +79,7 @@ kind: "package-reference"
 - **路由挂在 RPC 上而不是 Fetch** — `connection.fetch` 只接受精确路径与 `GET`/`HEAD`/`POST`，因此 `mount-rpc.ts` 走共享 `/api` 通道并只允许 owner。插件尚未接入：面板切到 RPC 传输前仍是 5 条旧端点。
 - **`task_inbox` preset 已生成但还没有 profile 挂载** — 它引用 `@agentops/dsh-task/tools-v1`；其他 preset 仍用旧的 `@agentops/dsh-task/tools`，需要部署侧接线后 v1 工具才可用。
 - **旧库迁移保留指针而非载荷** — 旧运行的 `terminal_session_id` 留在 `task_runs`；报告级终端指针在目标表没有对应列，会通过 `MigrationResult.manifest.droppedTerminalReportPointers` 返回而不是静默丢弃。该 manifest 目前还没有写入磁盘。
+- **任务域执行历史独立** — v4 的不可变运行 attempt 与事务性 outbox 只服务任务中心自身的生命周期、审计和异步编排，不作为 Agent 业务评估来源，也不由 `evaluation` relay 消费。
 
 <a id="dev-note"></a>
 ### 开发备注

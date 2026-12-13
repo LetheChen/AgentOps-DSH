@@ -4,6 +4,7 @@ display_name: 构建执行员
 description: 在已授权的本地 artifact-build 实例中构建发布产物并生成 release manifest；不持有生产 SSH 权限
 harness: local_llm
 tier: T1
+hidden: false
 execution: skill
 model:
   provider: deepseek-account
@@ -34,6 +35,8 @@ permissions:
   - write_file
   - deployment_release
   - deployment_rollback
+required_skills:
+  - production-deployment
 max_concurrent_runs: 1
 timeout_seconds: 1800
 cost_limit_per_run: 2

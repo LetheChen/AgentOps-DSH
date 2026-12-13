@@ -20,6 +20,7 @@ void test('readSchedules：解析 cron / enabled / inputs，跳过残缺条目',
       'schedules:',
       '  - id: OA',
       '    workflow_id: log-patrol',
+      '    agent_preset: log_analyst',
       '    name: 致远OA日志巡检',
       "    cron: '*/30 * * * *'",
       '    timezone: Asia/Shanghai',
@@ -28,6 +29,7 @@ void test('readSchedules：解析 cron / enabled / inputs，跳过残缺条目',
       '    enabled: false',
       '  - id: MaxKB_3',
       '    workflow_id: log-puller',
+      '    agent_preset: log_puller',
       '    name: MaxKB 抽取',
       '    cron: 0 9,12,18 * * 1-7',
       '    enabled: true',
@@ -40,7 +42,7 @@ void test('readSchedules：解析 cron / enabled / inputs，跳过残缺条目',
     assert.equal(result.missing, false)
     assert.equal(result.entries.length, 2)
     assert.deepEqual(result.entries[0], {
-      id: 'OA', name: '致远OA日志巡检', workflowId: 'log-patrol',
+      id: 'OA', name: '致远OA日志巡检', workflowId: 'log-patrol', agentPreset: 'log_analyst',
       cron: '*/30 * * * *', timezone: 'Asia/Shanghai', inputs: { level: 'ERROR' }, enabled: false,
       createdAt: null, updatedAt: null, lastRunAt: null, lastStatus: null, lastError: null, lastSessionId: null,
     })
@@ -56,7 +58,7 @@ void test('writeSchedules：原子回写后保留运行证据', () => {
   try {
     const file = join(dir, 'schedules.yaml')
     writeSchedules(file, [{
-      id: 'daily', name: '每日巡检', workflowId: 'log-patrol', cron: '0 9 * * *', timezone: 'Asia/Shanghai',
+      id: 'daily', name: '每日巡检', workflowId: 'log-patrol', agentPreset: 'log_analyst', cron: '0 9 * * *', timezone: 'Asia/Shanghai',
       inputs: { level: 'ERROR' }, enabled: true, createdAt: '2026-01-01T00:00:00.000Z',
       updatedAt: '2026-01-01T00:00:00.000Z', lastRunAt: '2026-01-02T01:00:00.000Z',
       lastStatus: 'started', lastError: null, lastSessionId: 'session-1',
@@ -83,13 +85,16 @@ void test('ScheduleRuntime：到点只触发一次，并创建 AgentOps 会话',
     mkdirSync(workflows, { recursive: true })
     writeFileSync(join(workflows, 'log-patrol.yaml'), 'workflow_id: log-patrol\nnodes:\n  a:\n    type: agent\n    agent: log_analyst\n')
     writeSchedules(file, [{
-      id: 'every-minute', name: '每分钟', workflowId: 'log-patrol', cron: '* * * * *', timezone: 'UTC',
+      id: 'every-minute', name: '每分钟', workflowId: 'log-patrol', agentPreset: 'log_analyst', cron: '* * * * *', timezone: 'UTC',
       inputs: { level: 'ERROR' }, enabled: true, createdAt: null, updatedAt: null,
       lastRunAt: null, lastStatus: null, lastError: null, lastSessionId: null,
     }])
     const calls: string[] = []
     const controller = {
-      create: async () => { calls.push('create'); return { sessionId: 'session-test' } },
+      create: async (input: { readonly agentPreset?: string }) => {
+        calls.push(`create:${input.agentPreset ?? ''}`)
+        return { sessionId: 'session-test' }
+      },
       prompt: async (request: { readonly content: readonly { readonly text?: string }[] }) => {
         calls.push(request.content[0]?.text ?? '')
       },
@@ -98,10 +103,50 @@ void test('ScheduleRuntime：到点只触发一次，并创建 AgentOps 会话',
     const now = new Date('2026-11-14T01:02:03.000Z')
     await runtime.tick(now)
     await runtime.tick(now)
-    assert.deepEqual(calls.slice(0, 1), ['create'])
+    assert.equal(calls[0], 'create:log_analyst')
     assert.equal(calls.length, 2)
+    assert.match(calls[1] ?? '', /只调用一次 dag_run/)
+    assert.match(calls[1] ?? '', /禁止调用 dag_rerun/)
     assert.equal(readSchedules(file).entries[0]?.lastStatus, 'started')
     assert.equal(readSchedules(file).entries[0]?.lastSessionId, 'session-test')
+    runtime.dispose()
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+void test('ScheduleRuntime：缺少 agent_preset 时仅从工作流唯一 Agent 推断', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'agentops-schedules-infer-'))
+  try {
+    const workflows = join(dir, 'workflows')
+    const file = join(dir, 'schedules.yaml')
+    mkdirSync(workflows, { recursive: true })
+    writeFileSync(join(workflows, 'log-patrol.yaml'), [
+      'workflow_id: log-patrol',
+      'nodes:',
+      '  scan:',
+      '    type: agent',
+      '    agent: log_analyst',
+      '  analyze:',
+      '    type: agent',
+      '    agent: log_analyst',
+    ].join('\n'))
+    writeSchedules(file, [{
+      id: 'inferred', name: '推断目标', workflowId: 'log-patrol', agentPreset: '', cron: '* * * * *', timezone: 'UTC',
+      inputs: {}, enabled: true, createdAt: null, updatedAt: null, lastRunAt: null, lastStatus: null,
+      lastError: null, lastSessionId: null,
+    }])
+    const presets: string[] = []
+    const controller = {
+      create: async (input: { readonly agentPreset?: string }) => {
+        presets.push(input.agentPreset ?? '')
+        return { sessionId: 'session-inferred' }
+      },
+      prompt: async () => {},
+    }
+    const runtime = new ScheduleRuntime(file, workflows, () => controller as never)
+    await runtime.tick(new Date('2026-11-14T01:02:03.000Z'))
+    assert.deepEqual(presets, ['log_analyst'])
     runtime.dispose()
   } finally {
     rmSync(dir, { recursive: true, force: true })

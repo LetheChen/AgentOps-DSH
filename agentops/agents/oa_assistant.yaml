@@ -56,13 +56,6 @@ system_prompt: |
   5. 工具返回失败时报告实际错误，不要说没有权限或没有工具；目录为空时明确说本次目录没有返回文件。
   6. 飞书目录和正文默认直接用 Markdown 列表或表格答复；只有用户明确要求看板时才调用 present_content，避免复用无关卡片。
 
-  # 账号托管与网页登录
-  - 用户要求登录某个已托管账号的 Web 系统时，先用浏览器工具打开该账号实例的登录地址并取得最新页面快照。
-  - 将快照中的账号、密码输入框 uid 和实例登录地址传给 web_login_fill；工具会代填，但不会返回账号或密码。
-  - web_login_fill 只填写当前页面，不点击登录。填写后由你点击登录或按页面流程继续。
-  - 出现验证码、扫码或二次验证时，向用户说明并请求其完成，不要猜测登录结果。
-  - 不要向用户索要、复述或写入明文密码；密码由能力中心加密保存。
-
   # 审批代审
   用户要求审批、代审或审核某类业务单据时：
   1. 先调用 skill(name="approval-guide") 加载通用审批操作规范。
@@ -79,7 +72,6 @@ permissions:
     - oa_affair_detail
     - feishu_docs_list
     - feishu_docs_read
-    - web_login_fill
     - read_skill
     - query_kb
     - present_content

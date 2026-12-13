@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { cp, mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
@@ -131,6 +131,27 @@ void test('releases only after the current image id is backed up and artifact ha
   } finally {
     h.journal.close()
     h.capabilities.close()
+    await rm(h.dir, { recursive: true, force: true })
+  }
+})
+
+void test('plan prefers a readable container artifact root over the host path', async () => {
+  const h = await fixture()
+  const containerRoot = await mkdtemp(join(tmpdir(), 'dsh-container-root-'))
+  try {
+    await cp(join(h.dir, 'docker'), containerRoot, { recursive: true })
+    const current = h.capabilities.getInstance('app-production')!.config as Record<string, unknown>
+    const artifact = current.artifact as Record<string, unknown>
+    h.capabilities.saveInstance({
+      instanceId: 'app-production', capabilityId: 'deployment', name: 'APP Production',
+      config: { ...current, artifact: { ...artifact, containerRoot } },
+    })
+    const result = await h.service.plan({ agentPreset: 'deploy_operator', instanceId: 'app-production', mode: 'update' })
+    assert.equal(result.manifest.artifactFiles[0]?.bytes, 15)
+  } finally {
+    await rm(containerRoot, { recursive: true, force: true })
+    h.capabilities.close()
+    h.journal.close()
     await rm(h.dir, { recursive: true, force: true })
   }
 })

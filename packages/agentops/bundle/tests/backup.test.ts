@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
@@ -29,7 +29,7 @@ void test('backup：快照两个库并写入 manifest，缺失的库记为 skipp
 
     const manifest = backupDatabases(data, out)
     assert.deepEqual(manifest.files.map(file => file.name).sort(), ['knowledge.db', 'tasks.db'])
-    assert.deepEqual(manifest.skipped, ['runs.db'])
+    assert.deepEqual(manifest.skipped, ['agentops.db', 'runs.db', 'evaluation.db'])
     assert.ok(manifest.files.every(file => file.bytes > 0 && file.sha256.length === 64))
 
     const written = JSON.parse(readFileSync(join(out, 'manifest.json'), 'utf8')) as typeof manifest
@@ -145,4 +145,33 @@ void test('listBackups：按创建时间倒序，忽略无 manifest 的目录', 
 void test('backupFolderName：冒号与点被替换，可用于 Windows 路径', () => {
   const name = backupFolderName(new Date('2026-10-25T04:30:00.123Z'))
   assert.equal(name, '2026-10-25T04-30-00-123Z')
+})
+
+void test('backup：包含任务、评估数据库与评估标准资产，并可整组恢复', () => {
+  const root = mkdtempSync(join(tmpdir(), 'agentops-backup-evaluation-'))
+  try {
+    const data = join(root, 'data')
+    mkdirSync(join(data, 'evaluation', 'standards'), { recursive: true })
+    const agentops = new DatabaseSync(join(data, 'agentops.db'))
+    agentops.exec('CREATE TABLE task_attempts(attempt_id TEXT PRIMARY KEY)')
+    agentops.close()
+    const evaluation = new DatabaseSync(join(data, 'evaluation.db'))
+    evaluation.exec('CREATE TABLE evaluation_records(evaluation_id TEXT PRIMARY KEY)')
+    evaluation.close()
+    writeFileSync(join(data, 'evaluation', 'standards', 'smart-ops.yaml'), 'id: smart-ops\nversion: 1\n')
+
+    const backup = join(root, 'backup')
+    const manifest = backupDatabases(data, backup)
+    assert.ok(manifest.files.some(file => file.name === 'agentops.db' && file.kind === 'database'))
+    assert.ok(manifest.files.some(file => file.name === 'evaluation.db' && file.kind === 'database'))
+    assert.ok(manifest.files.some(file => file.name === 'evaluation/standards/smart-ops.yaml' && file.kind === 'asset'))
+
+    const restored = join(root, 'restored')
+    assert.deepEqual(restoreBackup(backup, restored).rejected, [])
+    assert.ok(existsSync(join(restored, 'agentops.db')))
+    assert.ok(existsSync(join(restored, 'evaluation.db')))
+    assert.equal(readFileSync(join(restored, 'evaluation', 'standards', 'smart-ops.yaml'), 'utf8'), 'id: smart-ops\nversion: 1\n')
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
 })

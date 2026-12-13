@@ -56,6 +56,7 @@ const SENTENCE_MODEL_EXPERIENCE: Readonly<Record<string, SentenceContract>> = {
   'packages/agentops/log-collection': { kind: 'none', reason: 'Stores log task records and ACL rows; it does not construct model input.' },
   'packages/agentops/client': { kind: 'none', reason: 'Renders Web GUI panels from host routes; it does not construct model input.' },
   'packages/agentops/dag': { kind: 'indirect', reason: 'The dag_validate, dag_run, and dag_rerun tools expose workflow inputs and upstream node outputs to node Agents.' },
+  'packages/agentops/evaluation': { kind: 'none', reason: 'Evaluates durable DAG records and creates revision drafts; it does not construct model input.' },
   'packages/agentops/db': { kind: 'none', reason: 'Answers read-only audit queries; it does not construct model input.' },
   'packages/agentops/capability': { kind: 'indirect', reason: 'Preset-scoped OA and notification tools expose their own schemas and results; this package resolves their instances.' },
   'packages/agentops/channel-gateway': { kind: 'indirect', reason: 'Normalizes platform text into channel user messages; the selected preset Agent owns request composition and model routing.' },

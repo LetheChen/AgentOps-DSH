@@ -50,6 +50,7 @@ export function tabForAgentField(field: AgentDraftField): AgentEditorTab {
     case 'tools':
       return 'permissions'
     case 'knowledgeBases':
+    case 'requiredSkills':
       return 'knowledge'
     case 'timeoutSeconds':
     case 'maxConcurrentRuns':
@@ -67,6 +68,7 @@ export function tabForAgentField(field: AgentDraftField): AgentEditorTab {
 export function fieldForHostIssuePath(path: string): AgentDraftField {
   const normalized = path.toLowerCase().replace(/[^a-z0-9]/g, '')
   if (normalized.includes('allowedtools') || normalized.includes('deniedtools')) return 'tools'
+  if (normalized.includes('requiredskill')) return 'requiredSkills'
   if (normalized.includes('knowledgebase')) return 'knowledgeBases'
   if (normalized.includes('timeoutsecond')) return 'timeoutSeconds'
   if (normalized.includes('maxconcurrentrun')) return 'maxConcurrentRuns'

@@ -955,3 +955,53 @@
     gap: 6px 10px;
   }
 }
+
+
+/* Agent live activity bubble: what this Agent is doing right now. */
+.ao-monitor__agent-bubble {
+  position: relative;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 8px 0 2px;
+  padding: 6px 9px;
+  border: 1px solid var(--ao-line, rgba(255, 255, 255, 0.12));
+  border-radius: 10px;
+  background: var(--ao-surface-soft, rgba(255, 255, 255, 0.04));
+  font-size: 11px;
+  line-height: 1.45;
+  min-width: 0;
+}
+.ao-monitor__agent-bubble.is-running {
+  border-color: rgba(88, 166, 255, 0.45);
+  background: rgba(88, 166, 255, 0.10);
+}
+.ao-monitor__agent-bubble.is-subagent {
+  border-color: rgba(163, 113, 247, 0.45);
+  background: rgba(163, 113, 247, 0.10);
+}
+.ao-monitor__agent-bubble-tail {
+  position: absolute;
+  top: -5px;
+  left: 14px;
+  width: 8px;
+  height: 8px;
+  transform: rotate(45deg);
+  border-left: 1px solid inherit;
+  border-top: 1px solid inherit;
+  background: inherit;
+}
+.ao-monitor__agent-bubble-label {
+  flex: none;
+  font-size: 9px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+.ao-monitor__agent-bubble-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.92;
+}

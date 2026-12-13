@@ -14,16 +14,27 @@ import { defineTool, isPlainJsonRecord, validateJsonSchemaValue } from '@deepsee
 import type { ObjectJsonSchema, ParameterPropertySpec, ValueSchemaSpec } from '@deepseek-ai/dsh-tools'
 import type { JsonValue } from '@deepseek-ai/dsh-util-values'
 import type { Agent } from '@deepseek-ai/dsh-agent'
-import type { SubagentRuntime, SubagentResult } from '@deepseek-ai/dsh-subagent'
+import type { SessionId } from '@deepseek-ai/dsh-session'
+import type {} from '@deepseek-ai/dsh-session-persistence'
+import type { SubagentActivation, SubagentRuntime, SubagentResult } from '@deepseek-ai/dsh-subagent'
 import { delegationDepthOf } from '@deepseek-ai/dsh-subagent'
 
 import { mkdirSync, readFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
+import { performance } from 'node:perf_hooks'
 
 import { DagEngine, invalidateRunForNode, RunMutationError } from './engine.ts'
 import { registerRunActivityRoute, registerRunRoutes } from './runs.ts'
 import { SqliteRunStore } from './run-store.ts'
+import type {
+  RunAttemptRecord,
+  RunNodeDurability,
+  RunNodePhaseSpan,
+  SettleRunNodeAttemptInput,
+  StartRunNodeAttemptInput,
+} from './run-store.ts'
 import { registerWorkflowEditorRoutes } from './workflow-editor.ts'
 import { registerWorkflowRerunRoute } from './workflow-rerun.ts'
 import { registerWorkflowRoute, scanWorkflows } from './workflows.ts'
@@ -138,7 +149,7 @@ export function nodePrompt(
     ...(node.rolePrompt === undefined ? [] : [`节点职责：\n${node.rolePrompt}`]),
     ports.length === 0
       ? '输出端口：无。最终回复必须是一个 JSON 对象 `{}`。'
-      : `输出端口：${ports.join(', ')}。最终回复必须是一个 JSON 对象，键必须严格等于这些端口名；不得包含 Markdown 代码块、解释文字或额外键。`,
+      : `输出端口：${ports.join(', ')}。完成时调用 structured_output 工具提交最终结果；参数必须是一个 JSON 对象，键必须严格等于这些端口名，不得用 Markdown 代码块、解释文字或额外键替代工具提交。`,
     `运行输入（JSON${embedded.inputsTruncated ? '，已截断' : ''}）：${embedded.inputs}`,
     `上游输出（JSON${embedded.upstreamTruncated ? '，已截断' : ''}）：${embedded.upstream}`,
   ].join('\n')
@@ -192,12 +203,29 @@ function boundedPayloads(
   }
 }
 
+/** Persistence facts captured from one node child Session. */
+export interface DagNodePersistenceEvidence {
+  readonly childSessionId?: SessionId
+  readonly childSessionThroughSeq?: number
+  readonly persistenceRevision?: string
+  readonly durability: Exclude<RunNodeDurability, 'pending'>
+  readonly error?: string
+}
+
+/** Records durable evidence without making the target workflow depend on it. */
+export interface DagNodeAttemptObserver {
+  start(input: Omit<StartRunNodeAttemptInput, 'attemptId'>): string | undefined
+  settle(input: SettleRunNodeAttemptInput): void
+  capture(childSessionId: SessionId): Promise<DagNodePersistenceEvidence>
+}
+
 /**
  * Create the subagent-backed node executor.
  * @param subagents - runtime seam from the host.
  * @param config - provider and prompt budget.
  * @param parentOf - resolves the agent the node's subagent is spawned from.
  * @param ownerAgentPreset - preset every node subagent runs under; overrides the node's own agent reference.
+ * @param evidence - optional durable node-attempt and child-Session observer.
  * @returns executor usable by {@link DagEngine}.
  */
 export function createSubagentExecutor(
@@ -205,6 +233,7 @@ export function createSubagentExecutor(
   config: DagPluginConfig = DEFAULT_CONFIG,
   parentOf: () => Agent | undefined = () => undefined,
   ownerAgentPreset?: string,
+  evidence?: DagNodeAttemptObserver,
 ): NodeExecutor {
   const maxChars = config.maxUpstreamChars ?? 8000
   return async (node, context) => {
@@ -229,38 +258,139 @@ export function createSubagentExecutor(
     if (agentPreset === undefined) {
       throw new Error(`节点 ${node.id} 既没有所属 Agent preset，也没有 agentRef：拒绝按调用方权限继承执行`)
     }
-    const activation = await subagents.startActivation({
-      provider: config.provider ?? 'spawn',
-      label: node.businessRole === undefined ? node.id : `${node.businessRole} (${node.id})`,
-      request: {
-        prompt: [{ type: 'text', text: nodePrompt(node, context.inputs, context.upstream, maxChars) }],
-        parent,
-        agentPreset,
-        ...(agentOptions === undefined ? {} : { agentOptions }),
-        ...(outputSchema === undefined ? {} : { outputSchema }),
-      },
-      signal,
-      delivery: 'caller',
-    })
+    const phases: RunNodePhaseSpan[] = []
+    const startedAt = new Date().toISOString()
+    let phaseName: RunNodePhaseSpan['name'] = 'activation'
+    let phaseStartedAt = startedAt
+    let phaseStartedMono = performance.now()
+    let activation: SubagentActivation | undefined
+    let result: SubagentResult | undefined
+    let output: Record<string, unknown> | undefined
+    let persistence: DagNodePersistenceEvidence = {
+      durability: 'history_degraded',
+      error: 'node persistence evidence was not captured',
+    }
+    let failure: unknown
+    let nodeAttemptId: string | undefined
     try {
-      const result: SubagentResult = await activation.result
-      if (result.stopReason !== 'completed') {
+      nodeAttemptId = evidence?.start({
+        nodeId: node.id,
+        ...(node.businessRole === undefined ? {} : { businessRole: node.businessRole }),
+        startedAt,
+      })
+    } catch {
+      nodeAttemptId = undefined
+    }
+    try {
+      activation = await subagents.startActivation({
+        provider: config.provider ?? 'spawn',
+        label: node.businessRole === undefined ? node.id : `${node.businessRole} (${node.id})`,
+        request: {
+          prompt: [{ type: 'text', text: nodePrompt(node, context.inputs, context.upstream, maxChars) }],
+          parent,
+          agentPreset,
+          ...(agentOptions === undefined ? {} : { agentOptions }),
+          ...(outputSchema === undefined ? {} : { outputSchema }),
+        },
+        signal,
+        delivery: 'caller',
+        persistence: 'required',
+      })
+      pushPhase(phases, phaseName, phaseStartedAt, phaseStartedMono)
+      phaseName = 'work'
+      phaseStartedAt = new Date().toISOString()
+      phaseStartedMono = performance.now()
+      result = await activation.result
+      pushPhase(phases, phaseName, phaseStartedAt, phaseStartedMono)
+      phaseName = 'durability'
+      phaseStartedAt = new Date().toISOString()
+      phaseStartedMono = performance.now()
+      try {
+        persistence = evidence === undefined
+          ? { durability: 'history_degraded', error: 'node evidence observer is unavailable' }
+          : await evidence.capture(activation.childId)
+      } catch (error) {
+        persistence = { durability: 'history_degraded', childSessionId: activation.childId, error: errorMessage(error) }
+      }
+      pushPhase(phases, phaseName, phaseStartedAt, phaseStartedMono)
+      // Some providers can finish with valid port JSON as text without calling
+      // structured_output; accept that completed contract when no provider-level
+      // diagnostic was reported, while preserving all other failure reasons.
+      const acceptsTextFallback = outputSchema !== undefined
+        && result.structured === undefined
+        && result.stopReason === 'error'
+        && result.diagnostic === undefined
+      if (result.stopReason !== 'completed' && !acceptsTextFallback) {
         throw new Error(`子代理未完成：${result.stopReason}${result.diagnostic === undefined ? '' : ` ${result.diagnostic}`}`)
       }
-      if (outputSchema === undefined) return {}
-      const value = result.structured === undefined ? parseNodeJson(node, textOf(result)) : result.structured
-      const violations = validateJsonSchemaValue(outputSchema, value, 'outputs')
-      if (violations.length > 0) {
-        throw new Error(`节点 ${node.id} 的输出不符合端口协议：${violations.join('; ')}`)
+      if (outputSchema === undefined) {
+        output = {}
+      } else {
+        const value = result.structured === undefined ? parseNodeJson(node, textOf(result)) : result.structured
+        const violations = validateJsonSchemaValue(outputSchema, value, 'outputs')
+        if (violations.length > 0) {
+          throw new Error(`节点 ${node.id} 的输出不符合端口协议：${violations.join('; ')}`)
+        }
+        if (!isPlainJsonRecord(value)) {
+          throw new Error(`节点 ${node.id} 的输出必须是 JSON 对象`)
+        }
+        output = value
       }
-      if (!isPlainJsonRecord(value)) {
-        throw new Error(`节点 ${node.id} 的输出必须是 JSON 对象`)
-      }
-      return value
+    } catch (error) {
+      failure = error
     } finally {
-      await activation.dispose()
+      if (activation !== undefined) {
+        const teardownStartedAt = new Date().toISOString()
+        const teardownStartedMono = performance.now()
+        try {
+          await activation.dispose()
+        } catch (error) {
+          failure ??= error
+        }
+        pushPhase(phases, 'teardown', teardownStartedAt, teardownStartedMono)
+      }
+      if (nodeAttemptId !== undefined) {
+        const childSessionId = persistence.childSessionId ?? activation?.childId
+        const settleError = failure === undefined ? persistence.error : errorMessage(failure)
+        try {
+          evidence?.settle({
+            nodeAttemptId,
+            ...(childSessionId === undefined ? {} : { childSessionId }),
+            status: failure === undefined ? 'completed' : 'failed',
+            finishedAt: new Date().toISOString(),
+            ...(persistence.childSessionThroughSeq === undefined ? {} : { childSessionThroughSeq: persistence.childSessionThroughSeq }),
+            ...(persistence.persistenceRevision === undefined ? {} : { persistenceRevision: persistence.persistenceRevision }),
+            durability: persistence.durability,
+            phases,
+            ...(result === undefined ? {} : { outputDigest: digestValue({ structured: result.structured, output: result.output }) }),
+            ...(settleError === undefined ? {} : { error: settleError }),
+          })
+        } catch {
+          // Evidence persistence must not replace the target node's own result.
+        }
+      }
     }
+    if (failure !== undefined) throw failure instanceof Error ? failure : new Error(errorMessage(failure))
+    return output ?? {}
   }
+}
+
+function pushPhase(
+  phases: RunNodePhaseSpan[],
+  name: RunNodePhaseSpan['name'],
+  startedAt: string,
+  startedMono: number,
+): void {
+  phases.push({
+    name,
+    startedAt,
+    finishedAt: new Date().toISOString(),
+    durationMs: Math.max(0, Math.round((performance.now() - startedMono) * 1000) / 1000),
+  })
+}
+
+function digestValue(value: unknown): string {
+  return createHash('sha256').update(safeJson(value)).digest('hex')
 }
 
 function parseNodeJson(node: WorkflowNode, text: string): unknown {
@@ -701,7 +831,6 @@ export function applyDagTools(ctx: Context, config: DagPluginConfig = DEFAULT_CO
       const resolution = resolveWorkflowRunInputs(workflow, args.inputs ?? {})
       if (!resolution.ok) throw new Error(`运行输入无效：${resolution.reason}`)
 
-      const executor = createSubagentExecutor(subagents, config, () => exec.agent, pinned)
       const runId = `${workflow.id}@${new Date().toISOString()}`
       const actors = Object.fromEntries(
         workflow.nodes
@@ -718,29 +847,67 @@ export function applyDagTools(ctx: Context, config: DagPluginConfig = DEFAULT_CO
       // can show progress instead of only a terminal snapshot.
       const history = openRunStore(config)
       let historyError = history.error
+      let attempt: RunAttemptRecord | undefined
+      const historyState = { degraded: false }
       try {
         try {
-          history.store?.beginRun(runId, workflow.id, new Date().toISOString(), resolution.values, attribution)
+          attempt = history.store?.beginRun(runId, workflow.id, new Date().toISOString(), resolution.values, attribution, {
+            definitionDigest: digestValue(workflow),
+          })
         } catch (error) {
           historyError ??= `运行历史写入失败：${errorMessage(error)}`
         }
-        const state = await new DagEngine().run(workflow, executor, {
-          runId,
-          inputs: resolution.values,
-          concurrency: config.concurrency ?? 4,
-          signal: exec.signal,
-          onNodeSettled: (nodeId, nodeState) => {
-            try {
-              history.store?.saveNode(runId, nodeId, nodeState, actors[nodeId])
-            } catch (error) {
-              historyError ??= `运行历史写入失败：${errorMessage(error)}`
-            }
-          },
-        })
+        const executor = history.store === undefined || attempt === undefined
+          ? createSubagentExecutor(subagents, config, () => exec.agent, pinned)
+          : createSubagentExecutor(
+            subagents,
+            config,
+            () => exec.agent,
+            pinned,
+            createDagNodeAttemptObserver(ctx, history.store, attempt.attemptId, () => { historyState.degraded = true }),
+          )
+        let state: RunState
         try {
-          history.store?.save(state, workflow.id, attribution)
+          state = await new DagEngine().run(workflow, executor, {
+            runId,
+            inputs: resolution.values,
+            concurrency: config.concurrency ?? 4,
+            signal: exec.signal,
+            onNodeSettled: (nodeId, nodeState) => {
+              try {
+                history.store?.saveNode(runId, nodeId, nodeState, actors[nodeId])
+              } catch (error) {
+                historyError ??= `运行历史写入失败：${errorMessage(error)}`
+              }
+            },
+          })
+        } catch (error) {
+          if (history.store !== undefined && attempt !== undefined) {
+            try {
+              history.store.degradeAttempt(attempt.attemptId, `工作流执行异常：${errorMessage(error)}`)
+            } catch {
+              // The target execution failure remains the reported cause.
+            }
+          }
+          throw error
+        }
+        try {
+          history.store?.save(
+            state,
+            workflow.id,
+            attribution,
+            attempt?.attemptId,
+            historyState.degraded ? 'history_degraded' : state.status,
+          )
         } catch (error) {
           historyError ??= `运行历史保存失败：${errorMessage(error)}`
+          if (history.store !== undefined && attempt !== undefined) {
+            try {
+              history.store.degradeAttempt(attempt.attemptId, `运行历史保存失败：${errorMessage(error)}`, state.finishedAt)
+            } catch {
+              // The original persistence failure remains the reported cause.
+            }
+          }
         }
         return {
           runId: state.runId,
@@ -852,25 +1019,72 @@ export function applyDagTools(ctx: Context, config: DagPluginConfig = DEFAULT_CO
           throw error
         }
 
+        const previousAttempt = store.latestAttempt(runId)
+        const actors = Object.fromEntries(
+          workflow.nodes
+            .filter(node => node.businessRole !== undefined)
+            .map(node => [node.id, node.businessRole as string]),
+        )
+        const attribution = {
+          ...(previousAttempt?.agentId === undefined ? {} : { agentId: previousAttempt.agentId }),
+          sessionId: exec.agent.session.header.id,
+          actors,
+        }
+        const attempt = store.beginAttempt(runId, workflowId, resumed.startedAt, resolution.values, attribution, {
+          ...(previousAttempt === null ? {} : { parentAttemptId: previousAttempt.attemptId }),
+          ...(previousAttempt === null ? {} : { rootAttemptId: previousAttempt.rootAttemptId }),
+          subjectRole: previousAttempt?.subjectRole ?? 'business_root',
+          definitionDigest: digestValue(workflow),
+        })
+
         try {
-          store.save(resumed, workflowId)
+          store.save(resumed, workflowId, attribution, attempt.attemptId)
         } catch (error) {
           throw new Error(`无法保存重跑中的运行历史：${errorMessage(error)}`)
         }
 
-        const executor = createSubagentExecutor(subagents, config, () => exec.agent)
-        const state = await new DagEngine().run(workflow, executor, {
-          resume: resumed,
-          inputs: resolution.values,
-          concurrency: config.concurrency ?? 4,
-          signal: exec.signal,
-        })
+        const historyState = { degraded: false }
+        const executor = createSubagentExecutor(
+          subagents,
+          config,
+          () => exec.agent,
+          config.ownerAgentPreset,
+          createDagNodeAttemptObserver(ctx, store, attempt.attemptId, () => { historyState.degraded = true }),
+        )
+        let state: RunState
+        try {
+          state = await new DagEngine().run(workflow, executor, {
+            resume: resumed,
+            inputs: resolution.values,
+            concurrency: config.concurrency ?? 4,
+            signal: exec.signal,
+            onNodeSettled: (nextNodeId, nodeState) => {
+              try {
+                store?.saveNode(runId, nextNodeId, nodeState, actors[nextNodeId])
+              } catch {
+                historyState.degraded = true
+              }
+            },
+          })
+        } catch (error) {
+          try {
+            store.degradeAttempt(attempt.attemptId, `工作流重跑异常：${errorMessage(error)}`)
+          } catch {
+            // The target execution failure remains the reported cause.
+          }
+          throw error
+        }
 
         let historyError: string | undefined
         try {
-          store.save(state, workflowId)
+          store.save(state, workflowId, attribution, attempt.attemptId, historyState.degraded ? 'history_degraded' : state.status)
         } catch (error) {
           historyError = `运行历史保存失败：${errorMessage(error)}`
+          try {
+            store.degradeAttempt(attempt.attemptId, historyError, state.finishedAt)
+          } catch {
+            // The original persistence failure remains the reported cause.
+          }
         }
         result = {
           runId: state.runId,
@@ -1024,6 +1238,54 @@ function resolveRunWorkflow(
     throw new Error(`工作流校验失败：${inspected.validation.errors.join('；')}`)
   }
   return inspected.workflow
+}
+
+/**
+ * Build the source-owned node evidence recorder for one execution attempt.
+ * @param ctx - live host context providing Sessions and persistence.
+ * @param store - run store receiving immutable node evidence.
+ * @param attemptId - attempt that owns every recorded node activation.
+ * @param onHistoryDegraded - called when durable child evidence is incomplete.
+ * @returns observer usable by {@link createSubagentExecutor}.
+ */
+function createDagNodeAttemptObserver(
+  ctx: Context,
+  store: SqliteRunStore,
+  attemptId: string,
+  onHistoryDegraded: () => void,
+): DagNodeAttemptObserver {
+  return {
+    start: input => store.startNodeAttempt({ ...input, attemptId }).nodeAttemptId,
+    settle: (input) => {
+      const settled = store.settleNodeAttempt(input)
+      if (settled.durability === 'history_degraded') onHistoryDegraded()
+    },
+    capture: async (childSessionId) => {
+      const session = ctx.sessions.get(childSessionId)
+      if (session === undefined) {
+        return { childSessionId, durability: 'history_degraded', error: `child session ${childSessionId} is not live` }
+      }
+      try {
+        const flushed = await ctx.sessions.flush(session)
+        const persistence = ctx.get('sessionPersistence')
+        if (persistence === undefined) {
+          return { childSessionId, durability: 'history_degraded', error: 'session persistence is unavailable' }
+        }
+        const snapshot = await persistence.stat(childSessionId)
+        if (!flushed || snapshot === undefined) {
+          return { childSessionId, durability: 'history_degraded', error: 'child session did not reach a durable checkpoint' }
+        }
+        return {
+          childSessionId,
+          childSessionThroughSeq: Number(session.seq),
+          persistenceRevision: String(snapshot.revision),
+          durability: 'durable',
+        }
+      } catch (error) {
+        return { childSessionId, durability: 'history_degraded', error: `child session durability check failed: ${errorMessage(error)}` }
+      }
+    },
+  }
 }
 
 /**

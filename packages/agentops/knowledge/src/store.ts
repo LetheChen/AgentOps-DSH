@@ -26,6 +26,20 @@ export interface AddDocumentInput {
   contentHash: string
   parser: string
   now: string
+  /** Required current version for a compare-and-swap update; omitted for a new document. */
+  expectedVersion?: number
+}
+
+/** A document update whose expected version no longer matches current storage. */
+export class KnowledgeVersionConflictError extends Error {
+  constructor(
+    readonly documentId: DocumentId,
+    readonly expectedVersion: number,
+    readonly actualVersion: number,
+  ) {
+    super(`knowledge document ${documentId} is at version ${actualVersion}, expected ${expectedVersion}`)
+    this.name = 'KnowledgeVersionConflictError'
+  }
 }
 
 /** The accepted metadata, version and chunks of one indexed document. */
@@ -106,7 +120,11 @@ export class KnowledgeStore {
     if (normalized.length === 0) throw new Error('document text is empty after normalization')
 
     const existing = this.#documents.get(input.id)
-    const version = (existing?.meta.currentVersion ?? 0) + 1
+    const currentVersion = existing?.meta.currentVersion ?? 0
+    if (input.expectedVersion !== undefined && currentVersion !== input.expectedVersion) {
+      throw new KnowledgeVersionConflictError(input.id, input.expectedVersion, currentVersion)
+    }
+    const version = currentVersion + 1
     const drafts = chunkText(normalized)
     const chunks = toChunks(drafts, {
       documentId: input.id,

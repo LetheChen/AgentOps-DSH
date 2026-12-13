@@ -29,6 +29,14 @@
     - id: agentops-task
       name: '/app/packages/agentops/task/lib/index.js'
 
+    - id: agentops-evaluation
+      name: '/app/packages/agentops/evaluation/lib/index.js'
+      config:
+        dbPath: '/data/dsh/agentops/evaluation.db'
+        runDbPath: '/data/dsh/agentops/runs.db'
+        standardsDir: '/data/dsh/agentops/evaluation/standards'
+        relayIntervalMs: 5000
+
     - id: agentops-vault
       name: '/app/packages/agentops/vault/lib/index.js'
 
@@ -81,7 +89,7 @@
               concurrency: 4
               workflowDir: /data/dsh/agentops/workflows
           - id: agentops-task-tools
-            name: '@agentops/dsh-task/tools'
+            name: '@agentops/dsh-task/tools-v1'
           - id: agentops-security-tools
             name: '@agentops/dsh-security/tools'
           - id: agentops-db-tools

@@ -3,10 +3,12 @@ import { describe, expect, it } from 'vitest'
 import type { AgentRecord } from '../src/client/agent-catalogue-api.js'
 import {
   addKnowledgeBase,
+  addRequiredSkill,
   agentRecordToDraft,
   draftToAgentRecord,
   emptyAgentDraft,
   removeKnowledgeBase,
+  removeRequiredSkill,
   setToolPolicy,
   toolPolicyFor,
   validateAgentDraft,
@@ -28,6 +30,7 @@ const RECORD: AgentRecord = {
     deniedTools: ['shell'],
   },
   knowledgeBases: ['runbooks', 'service-catalog'],
+  requiredSkills: ['system-ops-guide'],
   timeoutSeconds: 300,
   maxConcurrentRuns: 2,
   costLimitPerRun: 1.5,
@@ -83,6 +86,14 @@ describe('Agent form', () => {
 
     expect(duplicate.knowledgeBases).toEqual(['runbooks'])
     expect(removeKnowledgeBase(duplicate, 'runbooks').knowledgeBases).toEqual([])
+  })
+
+  it('deduplicates required Skill names and round-trips them', () => {
+    const first = addRequiredSkill(emptyAgentDraft(), ' system-ops-guide ')
+    const duplicate = addRequiredSkill(first, 'system-ops-guide')
+    expect(duplicate.requiredSkills).toEqual(['system-ops-guide'])
+    expect(removeRequiredSkill(duplicate, 'system-ops-guide').requiredSkills).toEqual([])
+    expect(draftToAgentRecord(agentRecordToDraft(RECORD)).requiredSkills).toEqual(['system-ops-guide'])
   })
 
   it('rejects duplicate output ports and paths outside the workspace', () => {

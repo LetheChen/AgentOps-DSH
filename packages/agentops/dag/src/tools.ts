@@ -12,7 +12,7 @@ import type { DagPluginConfig } from './dsh.ts'
 
 export const name = 'agentops-dag-tools'
 
-export const inject = ['tools']
+export const inject = ['tools', 'sessions']
 
 /**
  * Register `dag_validate`, `dag_run`, and `dag_rerun`.

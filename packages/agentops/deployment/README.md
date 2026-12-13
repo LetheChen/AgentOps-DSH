@@ -23,9 +23,13 @@ This package separates artifact production from production deployment. `artifact
 
 ## Use This Package
 
-Mount the root plugin once and the `/tools` plugin inside the `deploy_operator` and `build_operator` presets. The deployment tools require a deployment binding and an SSH binding for the same preset. Build tools resolve only artifact-build instances and do not receive production SSH credentials.
+Mount the root plugin once, the `/tools` plugin inside the `deploy_operator` and `build_operator` presets, and the `/hosting-tools` plugin only inside `hosting_operator`. The deployment tools require a deployment binding and an SSH binding for the same preset. Build tools resolve only artifact-build instances and do not receive production SSH credentials.
 
 The release journal is stored at `$DSH_HOME/agentops/deployment.db` by default. `ctx.jobs` may display live progress when composed, but it is not the durable release record.
+
+`hosting_operator` drafts, creates, binds, and verifies build and deployment instances. Creation writes both rows disabled; `deployment_instance_verify` runs the read-only plan and enables the instance only after every step passes. The operator never receives release or rollback tools.
+
+The owner-only `POST /api/agentops/deployment/{plan,release,status}` routes serve the page's one-click release path without a model turn. `plan` returns a ten-minute, single-use token bound to the instance and manifest digest; `release` re-plans, refuses a changed digest, and only then calls the same `DeploymentService` used by the Agent tools.
 
 Reference entrypoints live in `scripts/`: `build-image.ps1` syncs a project build context, builds the image, and exports the archive on Windows; `deploy-image.sh` performs the locked remote image backup, migration, application-only recreation, health check, and rollback. An artifact-build instance and its deployment instance must use compatible artifact roots so manifest paths match exactly.
 

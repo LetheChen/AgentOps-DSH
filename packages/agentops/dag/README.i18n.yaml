@@ -23,6 +23,9 @@
 /agentops-dsh-dag/use-this-package/run-attribution:
   en: 4b3f9b6ea4d52625
   zh: eaf352dba1652d3c
+/agentops-dsh-dag/use-this-package/execution-attempts-and-source-outbox:
+  en: b76440817b14ee19
+  zh: c46e05fb3ec34801
 /agentops-dsh-dag/use-this-package/workflow-editor-routes:
   en: ce8ccbc5b6da5461
   zh: 0c84e023bfa7764b
@@ -36,8 +39,8 @@
   en: fbc2d928ba616dfe
   zh: f15e2478fc3d7e5f
 /agentops-dsh-dag/understand-the-implementation:
-  en: b563ea737f84765a
-  zh: 19f532720ba66a99
+  en: 2b025dd91251d28b
+  zh: 6cfa36ac6b303811
 /agentops-dsh-dag/further-exploration:
   en: 9de3e7fb7541a431
   zh: 32c6a6c73acafd70
@@ -48,8 +51,8 @@
   en: e35dc7f542cb4096
   zh: 1a72d649852a1d85
 /agentops-dsh-dag/known-limitations-and-deferred-work:
-  en: 0a42c54a4885d65e
-  zh: e4eeca64f552ceca
+  en: 7609fb24331b9360
+  zh: 4d7a224f61ec3cdf
 /agentops-dsh-dag/known-limitations-and-deferred-work/dev-note:
   en: e67f633dc6fe7773
   zh: 3bb0c20c93f16f98

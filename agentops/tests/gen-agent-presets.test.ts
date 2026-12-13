@@ -45,7 +45,7 @@ test('按插件分组生成 only，未映射的工具只告警不写入', () => 
   const dbRow = out.rows.find(row => row.id === 'db-tools')
   assert.deepEqual(dbRow?.config, { only: ['sql_query'] })
   const hostRow = out.rows.find(row => row.id === 'host-tools')
-  assert.deepEqual(hostRow?.config, { only: ['present_content'] })
+  assert.deepEqual(hostRow?.config, { only: ['present_content'], agentDir: { __js: "dshHomePath('agentops', 'agents')" }, skillsDir: { __js: "dshHomePath('agentops', 'skills')" }, disabledSkillsFile: { __js: "dshHomePath('agentops', 'skills-disabled.json')" } })
   assert.ok(out.warnings.some(w => w.includes('plan_tasks') === false))
 
   const withUnmapped = buildPreset(agent({ permissions: { allowed_tools: ['plan_tasks'] } }), toolMap, kbMap)
@@ -101,7 +101,7 @@ test('KNOWN_TOOLS 覆盖十一个自有插件', () => {
     '@agentops/dsh-capability/account-tools',
     '@agentops/dsh-capability/feishu-tools', '@agentops/dsh-capability/oa-tools',
     '@agentops/dsh-capability/tools', '@agentops/dsh-dag/tools',
-    '@agentops/dsh-db/tools', '@agentops/dsh-deployment/tools', '@agentops/dsh-host/tools',
+    '@agentops/dsh-db/tools', '@agentops/dsh-deployment/hosting-tools', '@agentops/dsh-deployment/tools', '@agentops/dsh-host/tools',
     '@agentops/dsh-knowledge/tools', '@agentops/dsh-log-collection/tools',
     '@agentops/dsh-security/tools', '@agentops/dsh-task/tools-v1',
   ])
@@ -156,7 +156,7 @@ test('全部作者面 Agent 都是合法 YAML，且每个都能生成 preset', (
   const files = readdirSync(agentsDir).filter(name => name.endsWith('.yaml')).sort()
   const agents = files.map(name => load(readFileSync(new URL(name, agentsDir), 'utf8')) as AgentYaml)
   assert.deepEqual(agents.map(item => item.agent_id).sort(), [
-    'build_operator', 'coding_agent', 'deploy_operator', 'log_analyst', 'log_puller', 'manager',
+    'build_operator', 'coding_agent', 'deploy_operator', 'evaluation_steward', 'hosting_operator', 'log_analyst', 'log_puller', 'manager',
     'multi-agent-report', 'oa_assistant',
     'proposal_planner', 'quality_inspector', 'smart_analysis', 'smart_approval', 'smart_form',
     'smart_ops', 'smart_query', 'system_ops', 'task_conductor', 'task_decomposer', 'task_dispatcher',
@@ -176,7 +176,7 @@ test('全部作者面 Agent 都是合法 YAML，且每个都能生成 preset', (
   const parsed = loadCordisYaml(text)
   for (const item of agents) {
     const preset = parsed[0].insert.find(row => row.config.id === item.agent_id)
-    assert.equal(preset.config.hidden === true, item.agent_id !== 'manager')
+    assert.equal(preset.config.hidden === true, item.hidden ?? item.agent_id !== 'manager')
   }
 
   const managerPreset = parsed[0].insert.find((row: { config: { id: string } }) => row.config.id === 'manager')

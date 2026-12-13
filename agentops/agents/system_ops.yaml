@@ -33,6 +33,7 @@ system_prompt: |
   - 失败时说明失败点、手册缺口或需要用户补充的信息。
   - 不把“页面无报错”当作成功；必须有回读验收证据。
 
+hidden: false
 permissions:
   allowed_tools:
     - read_skill
@@ -52,6 +53,8 @@ permissions:
     - approval_flow
 knowledge_bases:
   - system_ops_kb
+required_skills:
+  - system-ops-guide
 max_concurrent_runs: 1
 timeout_seconds: 3600
 cost_limit_per_run: 1

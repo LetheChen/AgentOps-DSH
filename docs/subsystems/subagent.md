@@ -41,6 +41,12 @@ interface SubagentActivationSpec {
   readonly signal: AbortSignal
   /** Parent delivery notifies the model; caller delivery only returns the result. Local children always enter the parent catalog. */
   readonly delivery: 'parent' | 'caller'
+  /**
+   * Require a session-persistence backend even when caller delivery would
+   * otherwise permit an ephemeral local child. External backends cannot
+   * satisfy this requirement.
+   */
+  readonly persistence?: 'required'
 }
 ```
 

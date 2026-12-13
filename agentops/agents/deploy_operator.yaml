@@ -4,6 +4,7 @@ display_name: 生产部署操作员
 description: 只通过受控 deployment capability 执行生产发布、状态检查和回滚；无通用 shell 与生产 SSH 任意命令
 harness: local_llm
 tier: T1
+hidden: false
 execution: skill
 model:
   provider: deepseek-account
@@ -42,6 +43,8 @@ permissions:
   - write_file
   - artifact_build
   - ssh_exec
+required_skills:
+  - production-deployment
 max_concurrent_runs: 1
 timeout_seconds: 1800
 cost_limit_per_run: 2

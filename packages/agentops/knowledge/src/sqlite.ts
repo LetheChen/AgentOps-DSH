@@ -8,7 +8,7 @@
 
 import { DatabaseSync, type SQLOutputValue } from 'node:sqlite'
 
-import { KnowledgeStore } from './store.js'
+import { KnowledgeStore, KnowledgeVersionConflictError } from './store.js'
 import type { AddDocumentResult } from './store.js'
 import { searchChunks } from './search.js'
 import type { Chunk, DocumentMeta, DocumentVersion, KnowledgeSpace, SearchHit } from './types.js'
@@ -455,11 +455,20 @@ export class SqliteKnowledgeRepository {
   /**
    * Persist one accepted document version and its chunks atomically.
    * @param result - value returned by `KnowledgeStore.addDocument`.
+   * @param expectedVersion - document version the write expects to find.
    */
-  saveDocument(result: AddDocumentResult): void {
+  saveDocument(result: AddDocumentResult, expectedVersion?: number): void {
     const { meta, version, chunks } = result
     this.#db.exec('BEGIN')
     try {
+      if (expectedVersion !== undefined) {
+        const current = this.#db.prepare('SELECT current_version FROM documents WHERE id = ?').get(meta.id) as
+          { current_version: number } | undefined
+        const actualVersion = current?.current_version ?? 0
+        if (actualVersion !== expectedVersion) {
+          throw new KnowledgeVersionConflictError(meta.id, expectedVersion, actualVersion)
+        }
+      }
       this.#db.prepare(`
         INSERT INTO documents(id, space_id, category_path, tags_json, title, mime, content_hash, current_version, status, updated_at)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -890,7 +899,7 @@ function draftStatus(value: string): WikiDraft['status'] {
 
 function operationAction(value: string): WikiOperation['action'] {
   return value === 'draft.create' || value === 'wiki.publish' || value === 'draft.archive'
-    || value === 'category.create' || value === 'category.review'
+    || value === 'category.create' || value === 'category.review' || value === 'evaluation.revision.publish'
     ? value
     : 'draft.check'
 }

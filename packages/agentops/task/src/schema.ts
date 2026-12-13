@@ -24,7 +24,7 @@ import {
 } from './contracts.ts'
 
 /** Schema generation written to `PRAGMA user_version`. */
-export const SCHEMA_VERSION = 3
+export const SCHEMA_VERSION = 4
 
 const TABLE_DDL: readonly string[] = [
   `CREATE TABLE global_revision (
@@ -285,6 +285,45 @@ const TABLE_DDL: readonly string[] = [
                        CHECK (status IN ('pending','running','succeeded','failed','canceled','unknown')),
     idempotency_key    TEXT,
     linked_at          TEXT NOT NULL
+  )`,
+
+  `CREATE TABLE task_attempts (
+    attempt_id         TEXT PRIMARY KEY,
+    task_id            TEXT NOT NULL REFERENCES tasks(task_id) ON DELETE CASCADE,
+    task_run_link_id   TEXT NOT NULL UNIQUE REFERENCES task_runs(link_id) ON DELETE CASCADE,
+    root_attempt_id    TEXT NOT NULL,
+    parent_attempt_id  TEXT REFERENCES task_attempts(attempt_id) ON DELETE RESTRICT,
+    subject_role       TEXT NOT NULL CHECK (subject_role IN ('business_root','nested_task')),
+    attempt_no         INTEGER NOT NULL CHECK (attempt_no >= 1),
+    definition_digest  TEXT,
+    input_digest       TEXT NOT NULL,
+    session_id         TEXT,
+    agent_id           TEXT,
+    status             TEXT NOT NULL CHECK (status IN (
+      'running','completed','failed','cancelled','unknown','history_degraded'
+    )),
+    started_at         TEXT NOT NULL,
+    finished_at        TEXT,
+    error              TEXT,
+    evidence_digest    TEXT,
+    created_at         TEXT NOT NULL,
+    UNIQUE(task_id, attempt_no)
+  )`,
+
+  `CREATE TABLE task_outbox (
+    event_id         TEXT PRIMARY KEY,
+    attempt_id       TEXT NOT NULL REFERENCES task_attempts(attempt_id) ON DELETE CASCADE,
+    event_type       TEXT NOT NULL,
+    payload          TEXT NOT NULL,
+    status           TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','delivered','dead')),
+    available_at     TEXT NOT NULL,
+    claimed_by       TEXT,
+    lease_expires_at TEXT,
+    attempts         INTEGER NOT NULL DEFAULT 0 CHECK (attempts >= 0),
+    delivered_at     TEXT,
+    last_error       TEXT,
+    created_at       TEXT NOT NULL,
+    UNIQUE(attempt_id, event_type)
   )`,
 
   `CREATE TABLE task_leases (
@@ -949,7 +988,7 @@ export const TASK_SCHEMA_SQL = `${buildSchemaStatements().map(sql => `${sql};`).
  * @param db - the SQLite database to upgrade.
  */
 export function upgradeTaskSchemaV2ToV3(db: DatabaseSync): void {
-  db.exec(`CREATE TABLE task_leases (
+  db.exec(`CREATE TABLE IF NOT EXISTS task_leases (
     lease_id        TEXT PRIMARY KEY,
     task_id         TEXT NOT NULL REFERENCES tasks(task_id) ON DELETE RESTRICT,
     link_id         TEXT NOT NULL REFERENCES task_runs(link_id) ON DELETE RESTRICT,
@@ -969,19 +1008,86 @@ export function upgradeTaskSchemaV2ToV3(db: DatabaseSync): void {
     CHECK (length(trim(session_id)) > 0),
     CHECK (length(trim(lease_token)) > 0)
   )`)
-  db.exec('CREATE UNIQUE INDEX idx_task_leases_one_active ON task_leases(task_id) WHERE status = \'active\'')
-  db.exec('CREATE INDEX idx_task_leases_task_status ON task_leases(task_id, status, expires_at)')
-  db.exec('CREATE INDEX idx_task_leases_session ON task_leases(session_id, status)')
-  db.exec(`CREATE TRIGGER task_leases_rev_after_insert AFTER INSERT ON task_leases BEGIN
+  db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_task_leases_one_active ON task_leases(task_id) WHERE status = \'active\'')
+  db.exec('CREATE INDEX IF NOT EXISTS idx_task_leases_task_status ON task_leases(task_id, status, expires_at)')
+  db.exec('CREATE INDEX IF NOT EXISTS idx_task_leases_session ON task_leases(session_id, status)')
+  db.exec(`CREATE TRIGGER IF NOT EXISTS task_leases_rev_after_insert AFTER INSERT ON task_leases BEGIN
     UPDATE global_revision SET revision = revision + 1 WHERE singleton = 1;
   END`)
-  db.exec(`CREATE TRIGGER task_leases_rev_after_update AFTER UPDATE ON task_leases BEGIN
+  db.exec(`CREATE TRIGGER IF NOT EXISTS task_leases_rev_after_update AFTER UPDATE ON task_leases BEGIN
     UPDATE global_revision SET revision = revision + 1 WHERE singleton = 1;
   END`)
-  db.exec(`CREATE TRIGGER task_leases_rev_after_delete AFTER DELETE ON task_leases BEGIN
+  db.exec(`CREATE TRIGGER IF NOT EXISTS task_leases_rev_after_delete AFTER DELETE ON task_leases BEGIN
     UPDATE global_revision SET revision = revision + 1 WHERE singleton = 1;
   END`)
   db.exec('PRAGMA user_version = 3')
+}
+
+/**
+ * Upgrade a v3 database by adding immutable task attempts and their source outbox.
+ * Existing task runs become legacy attempts and are never presented as evaluable.
+ * @param db - the SQLite database to upgrade.
+ */
+export function upgradeTaskSchemaV3ToV4(db: DatabaseSync): void {
+  db.exec(`CREATE TABLE IF NOT EXISTS task_attempts (
+    attempt_id         TEXT PRIMARY KEY,
+    task_id            TEXT NOT NULL REFERENCES tasks(task_id) ON DELETE CASCADE,
+    task_run_link_id   TEXT NOT NULL UNIQUE REFERENCES task_runs(link_id) ON DELETE CASCADE,
+    root_attempt_id    TEXT NOT NULL,
+    parent_attempt_id  TEXT REFERENCES task_attempts(attempt_id) ON DELETE RESTRICT,
+    subject_role       TEXT NOT NULL CHECK (subject_role IN ('business_root','nested_task')),
+    attempt_no         INTEGER NOT NULL CHECK (attempt_no >= 1),
+    definition_digest  TEXT,
+    input_digest       TEXT NOT NULL,
+    session_id         TEXT,
+    agent_id           TEXT,
+    status             TEXT NOT NULL CHECK (status IN (
+      'running','completed','failed','cancelled','unknown','history_degraded'
+    )),
+    started_at         TEXT NOT NULL,
+    finished_at        TEXT,
+    error              TEXT,
+    evidence_digest    TEXT,
+    created_at         TEXT NOT NULL,
+    UNIQUE(task_id, attempt_no)
+  )`)
+  db.exec(`CREATE TABLE IF NOT EXISTS task_outbox (
+    event_id         TEXT PRIMARY KEY,
+    attempt_id       TEXT NOT NULL REFERENCES task_attempts(attempt_id) ON DELETE CASCADE,
+    event_type       TEXT NOT NULL,
+    payload          TEXT NOT NULL,
+    status           TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','delivered','dead')),
+    available_at     TEXT NOT NULL,
+    claimed_by       TEXT,
+    lease_expires_at TEXT,
+    attempts         INTEGER NOT NULL DEFAULT 0 CHECK (attempts >= 0),
+    delivered_at     TEXT,
+    last_error       TEXT,
+    created_at       TEXT NOT NULL,
+    UNIQUE(attempt_id, event_type)
+  )`)
+  db.exec(`WITH ranked AS (
+    SELECT *, ROW_NUMBER() OVER (PARTITION BY task_id ORDER BY linked_at, link_id) AS attempt_no
+    FROM task_runs
+  )
+  INSERT INTO task_attempts(
+    attempt_id, task_id, task_run_link_id, root_attempt_id, parent_attempt_id,
+    subject_role, attempt_no, input_digest, session_id, status, started_at, finished_at, created_at)
+  SELECT
+    'attempt_legacy_' || link_id, task_id, link_id, 'attempt_legacy_' || link_id, NULL,
+    'business_root', attempt_no, 'legacy', session_id, 'unknown', linked_at, linked_at, linked_at
+  FROM ranked`)
+  db.exec('CREATE INDEX IF NOT EXISTS idx_task_attempts_task ON task_attempts(task_id, attempt_no)')
+  db.exec('CREATE INDEX IF NOT EXISTS idx_task_attempts_parent ON task_attempts(parent_attempt_id)')
+  db.exec('CREATE INDEX IF NOT EXISTS idx_task_outbox_pending ON task_outbox(status, available_at, created_at)')
+  for (const table of ['task_attempts', 'task_outbox']) {
+    for (const operation of ['INSERT', 'UPDATE', 'DELETE']) {
+      db.exec(`CREATE TRIGGER IF NOT EXISTS ${table}_rev_after_${operation.toLowerCase()} AFTER ${operation} ON ${table} BEGIN
+        UPDATE global_revision SET revision = revision + 1 WHERE singleton = 1;
+      END`)
+    }
+  }
+  db.exec('PRAGMA user_version = 4')
 }
 
 /**
@@ -1015,6 +1121,11 @@ export function assertSchemaVersion(db: DatabaseSync): void {
   const version = readUserVersion(db)
   if (version === 2) {
     upgradeTaskSchemaV2ToV3(db)
+    upgradeTaskSchemaV3ToV4(db)
+    return
+  }
+  if (version === 3) {
+    upgradeTaskSchemaV3ToV4(db)
     return
   }
   if (version !== SCHEMA_VERSION) {

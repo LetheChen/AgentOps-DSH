@@ -4,7 +4,7 @@
  * @module @agentops/dsh-ui-capability/client
  */
 
-import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 
 import { createCapabilityApi, type CapabilityRpcResult } from './api.ts'
 import { zh as copy } from './locales.ts'
@@ -22,6 +22,34 @@ interface ToolItem {
   readonly displayName: string
   readonly capabilityId: string
   readonly runtimeAvailable: boolean
+}
+interface BuildJobView {
+  readonly jobId: string
+  readonly state: string
+  readonly startedAt: string
+  readonly lines: { readonly line: string; readonly ts: string; readonly stream: string }[]
+}
+interface BuildResponsePayload {
+  readonly ok?: boolean
+  readonly jobId?: string
+  readonly runCommand?: string
+  readonly error?: { readonly code?: string; readonly message?: string }
+}
+interface BuildStreamFrame {
+  readonly line?: string
+  readonly ts?: string
+  readonly stream?: string
+  readonly event?: string
+  readonly state?: string
+  readonly error?: { readonly message?: string }
+}
+
+/**
+ * Keep the build log pinned to its newest line.
+ * @param node - the log element, or null when React detaches it.
+ */
+function scrollToBottom(node: HTMLPreElement | null): void {
+  if (node !== null) node.scrollTop = node.scrollHeight
 }
 interface Draft {
   readonly kind: 'deployment' | 'build'
@@ -229,6 +257,25 @@ function Field({ label, hint, wide = false, required = false, children }: FormFi
     </label>
   )
 }
+type ReleaseOutcome = { readonly ok: true; readonly value: unknown } | { readonly ok: false; readonly error: string }
+
+async function postRelease(action: 'plan' | 'release' | 'status', body: Record<string, unknown>): Promise<ReleaseOutcome> {
+  const response = await fetch(`/api/agentops/deployment/${action}`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+  const payload = await response.json().catch(() => null) as
+    | { ok?: boolean; error?: { code?: string; message?: string } }
+    | null
+  if (!response.ok || payload?.ok !== true) {
+    const code = payload?.error?.code ?? `http_${response.status}`
+    return { ok: false, error: `${code}: ${payload?.error?.message ?? response.statusText}` }
+  }
+  return { ok: true, value: payload }
+}
+
 /** Render the business deployment surface. */
 export function DeploymentPanel(): React.ReactElement {
   const api = useMemo(() => createCapabilityApi(), [])
@@ -240,16 +287,81 @@ export function DeploymentPanel(): React.ReactElement {
   const [busy, setBusy] = useState('')
   const [draft, setDraft] = useState<Draft | null>(null)
   const [draftError, setDraftError] = useState<string | null>(null)
+  const [buildJobs, setBuildJobs] = useState<Record<string, BuildJobView>>({})
+  const [buildLogOpen, setBuildLogOpen] = useState<Record<string, boolean>>({})
+  const [buildBusy, setBuildBusy] = useState('')
+  const [dockerChecking, setDockerChecking] = useState(false)
+  const [dockerState, setDockerState] = useState<{ available: boolean; detail: string; executor?: 'local' | 'queue' } | null>(null)
+  const [pendingCommand, setPendingCommand] = useState<{ instanceId: string; command: string } | null>(null)
+  const buildSources = useRef(new Map<string, EventSource>())
+  const [releaseBusy, setReleaseBusy] = useState('')
+  const [releaseResult, setReleaseResult] = useState<{ instance: string; ok: boolean; text: string } | null>(null)
+
+  const loadDocker = useCallback(async (announce = false): Promise<void> => {
+    setDockerChecking(true)
+    try {
+      const response = await fetch('/api/agentops/deployment/build-docker', {
+        method: 'POST', credentials: 'include', headers: { 'content-type': 'application/json' }, body: '{}',
+      })
+      const payload = await response.json().catch(() => null) as { available?: boolean; detail?: string; executor?: string } | null
+      const executor: 'local' | 'queue' | undefined = payload?.executor === 'local' ? 'local' : payload?.executor === 'queue' ? 'queue' : undefined
+      const next = { available: payload?.available === true, detail: payload?.detail ?? '', ...(executor === undefined ? {} : { executor }) }
+      setDockerState(next)
+      if (announce) setNotice(next.available ? copy['deploy.readinessReady'] : copy['deploy.readinessFailed'].replace('{detail}', next.detail))
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error)
+      setDockerState({ available: false, detail })
+      if (announce) setNotice(copy['deploy.readinessFailed'].replace('{detail}', detail))
+    } finally {
+      setDockerChecking(false)
+    }
+  }, [])
+
+  const loadLatestBuild = useCallback(async (instanceId: string): Promise<void> => {
+    try {
+      const response = await fetch('/api/agentops/deployment/build-latest', {
+        method: 'POST', credentials: 'include', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ build_instance_id: instanceId }),
+      })
+      const payload = await response.json().catch(() => null) as {
+        ok?: boolean
+        snapshot?: { jobId?: string; state?: string; startedAt?: string; lines?: { line: string; ts: string; stream: string }[] } | null
+      } | null
+      if (!response.ok || payload?.ok !== true || payload.snapshot == null) return
+      const snapshot = payload.snapshot
+      if (typeof snapshot.jobId !== 'string' || typeof snapshot.startedAt !== 'string') return
+      setBuildJobs((prev) => {
+        const current = prev[instanceId]
+        if (current !== undefined && current.jobId !== snapshot.jobId) return prev
+        return {
+          ...prev,
+          [instanceId]: {
+            jobId: snapshot.jobId as string,
+            state: snapshot.state ?? 'queued',
+            startedAt: snapshot.startedAt as string,
+            lines: Array.isArray(snapshot.lines) ? snapshot.lines : [],
+          },
+        }
+      })
+    } catch {
+      // Build history is supplemental; the instance list and explicit build action still work.
+    }
+  }, [])
 
   const load = useCallback(async (): Promise<void> => {
     setLoading(true); setError(null)
+    void loadDocker()
     const [instanceResult, toolResult] = await Promise.all([api.listIntegrations(), api.listTools()])
     setLoading(false)
     const firstError = errorOf(instanceResult) ?? errorOf(toolResult)
     if (firstError !== null) { setError(firstError); return }
-    setInstances(instanceResult.ok ? (instanceResult.value as { integrations?: Integration[] }).integrations ?? [] : [])
+    const nextInstances = instanceResult.ok ? (instanceResult.value as { integrations?: Integration[] }).integrations ?? [] : []
+    setInstances(nextInstances)
     setTools(toolResult.ok ? (toolResult.value as { tools?: ToolItem[] }).tools ?? [] : [])
-  }, [api])
+    await Promise.all(nextInstances
+      .filter(item => item.capabilityId === BUILD_CAPABILITY)
+      .map(item => loadLatestBuild(item.instanceId)))
+  }, [api, loadDocker, loadLatestBuild])
   useEffect(() => { void load() }, [load])
   useEffect(() => {
     if (draft === null) return
@@ -283,6 +395,94 @@ export function DeploymentPanel(): React.ReactElement {
     setBusy('')
     if (!result.ok) { setDraftError(errorOf(result) ?? copy['deploy.error.save']); return }
     setDraft(null); setNotice(copy['deploy.saved']); await load()
+  }
+
+  const oneClickRelease = async (item: Integration): Promise<void> => {
+    setReleaseBusy(item.instanceId); setReleaseResult(null); setError(null)
+    try {
+      const planned = await postRelease('plan', { deployment_instance_id: item.instanceId, mode: 'update' })
+      if (!planned.ok) { setReleaseResult({ instance: item.instanceId, ok: false, text: planned.error }); return }
+      const plan = planned.value as { release_id?: string; manifest_digest?: string; approval_token?: string; steps?: string[] }
+      const confirmed = window.confirm(
+        copy['deploy.oneClickConfirm']
+          .replace('{name}', item.name)
+          .replace('{release}', plan.release_id ?? '—')
+          .replace('{digest}', (plan.manifest_digest ?? '').slice(0, 12)),
+      )
+      if (!confirmed) { setReleaseResult({ instance: item.instanceId, ok: false, text: copy['deploy.oneClickCancelled'] }); return }
+      const released = await postRelease('release', {
+        deployment_instance_id: item.instanceId,
+        mode: 'update',
+        approval_token: plan.approval_token,
+      })
+      setReleaseResult(released.ok
+        ? { instance: item.instanceId, ok: true, text: copy['deploy.oneClickSuccess'].replace('{release}', plan.release_id ?? '—') }
+        : { instance: item.instanceId, ok: false, text: released.error })
+      if (released.ok) await load()
+    } finally {
+      setReleaseBusy('')
+    }
+  }
+
+  useEffect(() => () => {
+    for (const source of buildSources.current.values()) source.close()
+    buildSources.current.clear()
+  }, [])
+
+  const startBuild = async (item: Integration): Promise<void> => {
+    setBuildBusy(item.instanceId); setError(null)
+    try {
+      const response = await fetch('/api/agentops/deployment/build', {
+        method: 'POST', credentials: 'include',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ build_instance_id: item.instanceId }),
+      })
+      const payload = await response.json().catch(() => null) as BuildResponsePayload | null
+      if (!response.ok || payload?.ok !== true || typeof payload.jobId !== 'string') {
+        setError(`${payload?.error?.code ?? `http_${response.status}`}: ${payload?.error?.message ?? response.statusText}`)
+        return
+      }
+      const jobId = payload.jobId
+      const runCommand = payload.runCommand ?? ''
+      setPendingCommand(runCommand === '' ? null : { instanceId: item.instanceId, command: runCommand })
+      setBuildJobs(prev => ({ ...prev, [item.instanceId]: { jobId, state: 'running', startedAt: new Date().toISOString(), lines: [] } }))
+      setBuildLogOpen(prev => ({ ...prev, [item.instanceId]: true }))
+      buildSources.current.get(item.instanceId)?.close()
+      const source = new EventSource(`/api/agentops/deployment/build-stream?job_id=${encodeURIComponent(jobId)}`)
+      buildSources.current.set(item.instanceId, source)
+      source.onmessage = (event) => {
+        try {
+          const raw = typeof event.data === 'string' ? event.data : ''
+          const frame = JSON.parse(raw) as BuildStreamFrame
+          if (frame.event === 'done') {
+            source.close()
+            buildSources.current.delete(item.instanceId)
+            setBuildJobs((prev) => {
+              const current = prev[item.instanceId]
+              if (current === undefined) return prev
+              return { ...prev, [item.instanceId]: { ...current, state: frame.state ?? 'finished' } }
+            })
+            void loadLatestBuild(item.instanceId)
+            void load()
+            return
+          }
+          const line = frame.line
+          if (typeof line === 'string') {
+            setBuildJobs((prev) => {
+              const current = prev[item.instanceId]
+              if (current === undefined) return prev
+              return { ...prev, [item.instanceId]: { ...current, lines: [...current.lines, { line, ts: frame.ts ?? new Date().toISOString(), stream: frame.stream ?? 'stdout' }] } }
+            })
+          }
+        } catch { /* ignore malformed frame */ }
+      }
+      source.onerror = () => {
+        source.close()
+        buildSources.current.delete(item.instanceId)
+      }
+    } finally {
+      setBuildBusy('')
+    }
   }
 
   const remove = async (item: Integration): Promise<void> => {
@@ -398,11 +598,15 @@ export function DeploymentPanel(): React.ReactElement {
                       <td><code className="ao-deploy-record-health" title={healthUrl}>{healthUrl || '—'}</code></td>
                       <td>
                         <div className="ao-capability-actions ao-deploy-record-actions">
+                          <button type="button" className="ao-capability-btn primary sm" onClick={() => { void oneClickRelease(item) }} disabled={releaseBusy === item.instanceId || item.status !== 'enabled'}>{releaseBusy === item.instanceId ? copy['deploy.oneClickRunning'] : copy['deploy.oneClick']}</button>
                           <button type="button" className="ao-capability-btn secondary sm" onClick={() => { openEdit(item) }}>{copy['instance.edit']}</button>
                           <button type="button" className="ao-capability-btn secondary sm" onClick={() => { void toggle(item) }} disabled={busy === item.instanceId}>{item.status === 'enabled' ? copy['deploy.disable'] : copy['deploy.enable']}</button>
                           <button type="button" className="ao-capability-btn danger sm" onClick={() => { void remove(item) }} disabled={busy === item.instanceId}>{copy['instance.delete']}</button>
                         </div>
                       </td>
+                      {releaseResult?.instance === item.instanceId ? (
+                        <tr><td colSpan={6}><div className={releaseResult.ok ? 'ao-deploy-release-result is-ok' : 'ao-deploy-release-result is-error'}>{releaseResult.text}</div></td></tr>
+                      ) : null}
                     </tr>
                   )
                 })}
@@ -416,7 +620,10 @@ export function DeploymentPanel(): React.ReactElement {
         <section className="ao-deploy-section-card">
           <div className="ao-deploy-section-head">
             <div><h2>{copy['deploy.buildsTitle']}</h2><p>{copy['deploy.buildsDescription']}</p></div>
-            <span className="ao-deploy-count">{builds.length}</span>
+            <div className="ao-capability-actions">
+              <button type="button" className="ao-capability-btn secondary sm" onClick={() => { void loadDocker(true) }} disabled={dockerChecking}>{dockerChecking ? copy['deploy.readinessChecking'] : copy['deploy.readinessCheck']}</button>
+              <span className="ao-deploy-count">{builds.length}</span>
+            </div>
           </div>
           {builds.length === 0 ? (
             <div className="ao-deploy-empty is-compact">
@@ -429,6 +636,7 @@ export function DeploymentPanel(): React.ReactElement {
               {builds.map((item) => {
                 const config = objectOf(item.config) ?? {}
                 const outputs = Array.isArray(config.outputs) ? config.outputs : []
+                const job = buildJobs[item.instanceId]
                 return (
                   <article className="ao-deploy-build-card" key={item.instanceId}>
                     <div className="ao-deploy-instance-head">
@@ -440,13 +648,39 @@ export function DeploymentPanel(): React.ReactElement {
                       <div><span>{copy['deploy.field.artifactPath']}</span><code>{textOf(outputs[0]) || '—'}</code></div>
                     </div>
                     <div className="ao-deploy-instance-foot">
-                      <span className="ao-deploy-integrity-badge">{copy['deploy.buildLocalOnly']}</span>
+                      <span className={dockerState?.available === false ? 'ao-deploy-integrity-badge is-warning' : 'ao-deploy-integrity-badge is-ok'}>
+                        {dockerState === null ? copy['deploy.dockerChecking'] : dockerState.available ? copy['deploy.dockerReady'] : copy['deploy.dockerUnavailable']}
+                      </span>
                       <div className="ao-capability-actions">
+                        <button type="button" className="ao-capability-btn primary sm" onClick={() => { void startBuild(item) }} disabled={buildBusy === item.instanceId || item.status !== 'enabled' || dockerState?.available === false} title={dockerState?.available === false ? dockerState.detail : undefined}>{buildBusy === item.instanceId ? copy['deploy.buildRunning'] : copy['deploy.buildStart']}</button>
+                        <button type="button" className="ao-capability-btn secondary sm" onClick={() => { setBuildLogOpen(prev => ({ ...prev, [item.instanceId]: !(prev[item.instanceId] ?? false) })); void loadLatestBuild(item.instanceId) }}>{buildLogOpen[item.instanceId] === true ? copy['deploy.buildLogHide'] : copy['deploy.buildLogShow']}</button>
                         <button type="button" className="ao-capability-btn secondary sm" onClick={() => { openEdit(item) }}>{copy['instance.edit']}</button>
                         <button type="button" className="ao-capability-btn secondary sm" onClick={() => { void toggle(item) }} disabled={busy === item.instanceId}>{item.status === 'enabled' ? copy['deploy.disable'] : copy['deploy.enable']}</button>
                         <button type="button" className="ao-capability-btn danger sm" onClick={() => { void remove(item) }} disabled={busy === item.instanceId}>{copy['instance.delete']}</button>
                       </div>
                     </div>
+                    {pendingCommand?.instanceId === item.instanceId ? (
+                      <div className="ao-deploy-build-command">
+                        <strong>{copy['deploy.runCommandTitle']}</strong>
+                        <code>{pendingCommand.command}</code>
+                      </div>
+                    ) : null}
+                    {buildLogOpen[item.instanceId] !== true ? null : (
+                      <div className="ao-deploy-build-log">
+                        <div className="ao-deploy-build-log-head">
+                          <div>
+                            <strong>{copy['deploy.buildLogTitle']}</strong>
+                            {job === undefined ? null : <small>{copy['deploy.buildLogHistoryHint'].replace('{time}', new Date(job.startedAt).toLocaleString())}</small>}
+                          </div>
+                          <span className={job?.state === 'succeeded' ? 'is-ok' : job?.state === 'failed' ? 'is-error' : ''}>{job?.state ?? 'empty'}</span>
+                        </div>
+                        {job === undefined || job.lines.length === 0
+                          ? <div className="ao-deploy-build-log-empty">{copy['deploy.buildLogEmpty']}</div>
+                          : <pre ref={scrollToBottom}>{job.lines.map((entry, index) => (
+                            <span key={index} className={`is-${entry.stream}`}>{`[${new Date(entry.ts).toLocaleTimeString()}] ${entry.line}\n`}</span>
+                          ))}</pre>}
+                      </div>
+                    )}
                   </article>
                 )
               })}

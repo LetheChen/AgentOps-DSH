@@ -10,6 +10,7 @@ interface Schedule {
   readonly id: string
   readonly name: string
   readonly workflowId: string
+  readonly agentPreset: string
   readonly cron: string
   readonly timezone: string
   readonly inputs: Record<string, unknown>
@@ -33,6 +34,7 @@ interface Draft {
   readonly id: string
   readonly name: string
   readonly workflowId: string
+  readonly agentPreset: string
   readonly cron: string
   readonly timezone: string
   readonly inputsText: string
@@ -45,6 +47,7 @@ function newDraft(): Draft {
     id: '',
     name: '',
     workflowId: 'log-patrol',
+    agentPreset: 'log_analyst',
     cron: '0 9 * * *',
     timezone: 'Asia/Shanghai',
     inputsText: '{}',
@@ -127,6 +130,7 @@ export function SchedulesPanel(): ReactElement {
         id: draft.id.trim(),
         name: draft.name.trim(),
         workflow_id: draft.workflowId.trim(),
+        agent_preset: draft.agentPreset.trim(),
         cron: draft.cron.trim(),
         timezone: draft.timezone.trim(),
         inputs,
@@ -146,7 +150,7 @@ export function SchedulesPanel(): ReactElement {
     setBusy(entry.id)
     try {
       await request('/api/agentops/schedules', {
-        action: 'update', id: entry.id, name: entry.name, workflow_id: entry.workflowId,
+        action: 'update', id: entry.id, name: entry.name, workflow_id: entry.workflowId, agent_preset: entry.agentPreset,
         cron: entry.cron, timezone: entry.timezone, inputs: entry.inputs, enabled: !entry.enabled,
       })
       setNotice(`${entry.id} 已${entry.enabled ? '停用' : '启用'}`)
@@ -192,7 +196,7 @@ export function SchedulesPanel(): ReactElement {
       <header className="ao-page-header">
         <div className="ao-page-heading">
           <h1 className="ao-page-title">定时计划</h1>
-          <p className="ao-page-description">到点后创建 AgentOps 会话并调用对应 workflow；配置写入 <span className="font-mono">{file || 'schedules.yaml'}</span>。</p>
+          <p className="ao-page-description">到点后创建指定 Agent 会话，用固定参数只执行一次对应 workflow；配置写入 <span className="font-mono">{file || 'schedules.yaml'}</span>。</p>
         </div>
         <div className="ao-page-actions">
           <button type="button" className="btn-primary btn-sm" onClick={() => { setDraft(newDraft()) }}>新建计划</button>
@@ -210,16 +214,16 @@ export function SchedulesPanel(): ReactElement {
 
       <div className="card" style={{ overflow: 'hidden' }}>
         <table className="data-table">
-          <thead><tr><th>名称</th><th>工作流</th><th>Cron / 时区</th><th>最近触发</th><th>状态</th><th>操作</th></tr></thead>
+          <thead><tr><th>名称</th><th>工作流 / Agent</th><th>Cron / 时区</th><th>最近触发</th><th>状态</th><th>操作</th></tr></thead>
           <tbody>
             {shown.map(entry => (
               <tr key={entry.id}>
                 <td><div style={{ color: 'var(--color-text-primary)' }}>{entry.name}</div><div className="font-mono" style={{ fontSize: 11, color: 'var(--color-text-tertiary)' }}>{entry.id}</div></td>
-                <td className="font-mono" style={{ fontSize: 12 }}>{entry.workflowId}<div style={{ fontSize: 11, color: 'var(--color-text-tertiary)', maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={JSON.stringify(entry.inputs)}>{JSON.stringify(entry.inputs)}</div></td>
+                <td className="font-mono" style={{ fontSize: 12 }}>{entry.workflowId}<div style={{ fontSize: 11, color: 'var(--color-text-tertiary)' }}>{entry.agentPreset || '自动推断'}</div><div style={{ fontSize: 11, color: 'var(--color-text-tertiary)', maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={JSON.stringify(entry.inputs)}>{JSON.stringify(entry.inputs)}</div></td>
                 <td className="font-mono" style={{ fontSize: 12 }}>{entry.cron}<div style={{ fontSize: 11, color: 'var(--color-text-tertiary)' }}>{entry.timezone}</div></td>
                 <td style={{ fontSize: 12 }}>{entry.lastRunAt ?? '—'}{entry.lastError === null ? null : <div style={{ color: 'var(--state-error)', maxWidth: 220 }}>{entry.lastError}</div>}</td>
                 <td><span className={`status-pill ${entry.enabled ? 'status-pill-success' : 'status-pill-neutral'}`}>{entry.enabled ? '已启用' : '已停用'}</span>{entry.lastStatus === null ? null : <div style={{ fontSize: 11, marginTop: 4 }}>{entry.lastStatus}</div>}</td>
-                <td><div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}><button type="button" className="btn-secondary btn-sm" disabled={busy === entry.id} onClick={() => { setDraft({ editing: true, id: entry.id, name: entry.name, workflowId: entry.workflowId, cron: entry.cron, timezone: entry.timezone, inputsText: JSON.stringify(entry.inputs, null, 2), enabled: entry.enabled }) }}>编辑</button><button type="button" className="btn-secondary btn-sm" disabled={busy === entry.id} onClick={() => { void toggle(entry) }}>{entry.enabled ? '停用' : '启用'}</button><button type="button" className="btn-secondary btn-sm" disabled={busy === entry.id} onClick={() => { void run(entry) }}>立即运行</button><button type="button" className="btn-secondary btn-sm" disabled={busy === entry.id} onClick={() => { void remove(entry) }}>删除</button></div></td>
+                <td><div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}><button type="button" className="btn-secondary btn-sm" disabled={busy === entry.id} onClick={() => { setDraft({ editing: true, id: entry.id, name: entry.name, workflowId: entry.workflowId, agentPreset: entry.agentPreset, cron: entry.cron, timezone: entry.timezone, inputsText: JSON.stringify(entry.inputs, null, 2), enabled: entry.enabled }) }}>编辑</button><button type="button" className="btn-secondary btn-sm" disabled={busy === entry.id} onClick={() => { void toggle(entry) }}>{entry.enabled ? '停用' : '启用'}</button><button type="button" className="btn-secondary btn-sm" disabled={busy === entry.id} onClick={() => { void run(entry) }}>立即运行</button><button type="button" className="btn-secondary btn-sm" disabled={busy === entry.id} onClick={() => { void remove(entry) }}>删除</button></div></td>
               </tr>
             ))}
             {shown.length === 0 && <tr><td colSpan={6} style={{ textAlign: 'center', color: 'var(--color-text-tertiary)' }}>暂无匹配的计划</td></tr>}
@@ -228,19 +232,20 @@ export function SchedulesPanel(): ReactElement {
       </div>
 
       {draft === null ? null : (
-        <div className="ao-capability-modal" onMouseDown={() => { setDraft(null) }}>
-          <form className="ao-capability-dialog" role="dialog" aria-modal="true" onMouseDown={(event) => { event.stopPropagation() }} onSubmit={(event) => { event.preventDefault(); void save() }}>
+        <div className="ao-schedule-modal" onMouseDown={() => { setDraft(null) }}>
+          <form className="ao-schedule-dialog" role="dialog" aria-modal="true" onMouseDown={(event) => { event.stopPropagation() }} onSubmit={(event) => { event.preventDefault(); void save() }}>
             <h2>{draft.editing ? '编辑定时计划' : '新建定时计划'}</h2>
-            <section className="ao-capability-form-section">
-              <label className="ao-capability-field"><span className="ao-capability-field-label">计划 ID</span><input className="input-base" value={draft.id} disabled={draft.editing} placeholder="log-patrol-daily" onChange={(event) => { setDraft({ ...draft, id: event.target.value }) }} /></label>
-              <label className="ao-capability-field"><span className="ao-capability-field-label">名称</span><input className="input-base" value={draft.name} placeholder="日志巡检（每日）" onChange={(event) => { setDraft({ ...draft, name: event.target.value }) }} /></label>
-              <label className="ao-capability-field"><span className="ao-capability-field-label">工作流 ID</span><input className="input-base" value={draft.workflowId} placeholder="log-patrol" onChange={(event) => { setDraft({ ...draft, workflowId: event.target.value }) }} /></label>
-              <label className="ao-capability-field"><span className="ao-capability-field-label">Cron</span><input className="input-base font-mono" value={draft.cron} placeholder="0 9 * * *" onChange={(event) => { setDraft({ ...draft, cron: event.target.value }) }} /><small>5 段 Vixie cron：分 时 日 月 周</small></label>
-              <label className="ao-capability-field"><span className="ao-capability-field-label">时区</span><input className="input-base font-mono" value={draft.timezone} placeholder="Asia/Shanghai" onChange={(event) => { setDraft({ ...draft, timezone: event.target.value }) }} /></label>
-              <label className="ao-capability-field"><span className="ao-capability-field-label">运行输入 JSON</span><textarea className="ao-capability-json-editor" rows={7} value={draft.inputsText} onChange={(event) => { setDraft({ ...draft, inputsText: event.target.value }) }} /></label>
-              <label className="ao-capability-field"><span className="ao-capability-checkbox-row"><input type="checkbox" checked={draft.enabled} onChange={(event) => { setDraft({ ...draft, enabled: event.target.checked }) }} /><span>启用计划</span></span></label>
+            <section className="ao-schedule-form-section">
+              <label className="ao-schedule-field"><span className="ao-schedule-field-label">计划 ID</span><input className="input-base" value={draft.id} disabled={draft.editing} placeholder="log-patrol-daily" onChange={(event) => { setDraft({ ...draft, id: event.target.value }) }} /></label>
+              <label className="ao-schedule-field"><span className="ao-schedule-field-label">名称</span><input className="input-base" value={draft.name} placeholder="日志巡检（每日）" onChange={(event) => { setDraft({ ...draft, name: event.target.value }) }} /></label>
+              <label className="ao-schedule-field"><span className="ao-schedule-field-label">工作流 ID</span><input className="input-base" value={draft.workflowId} placeholder="log-patrol" onChange={(event) => { setDraft({ ...draft, workflowId: event.target.value }) }} /></label>
+              <label className="ao-schedule-field"><span className="ao-schedule-field-label">执行 Agent</span><input className="input-base font-mono" value={draft.agentPreset} placeholder="log_analyst" onChange={(event) => { setDraft({ ...draft, agentPreset: event.target.value }) }} /><small>到点后创建该 Agent preset 会话；留空时仅从工作流唯一节点 Agent 自动推断。</small></label>
+              <label className="ao-schedule-field"><span className="ao-schedule-field-label">Cron</span><input className="input-base font-mono" value={draft.cron} placeholder="0 9 * * *" onChange={(event) => { setDraft({ ...draft, cron: event.target.value }) }} /><small>5 段 Vixie cron：分 时 日 月 周</small></label>
+              <label className="ao-schedule-field"><span className="ao-schedule-field-label">时区</span><input className="input-base font-mono" value={draft.timezone} placeholder="Asia/Shanghai" onChange={(event) => { setDraft({ ...draft, timezone: event.target.value }) }} /></label>
+              <label className="ao-schedule-field"><span className="ao-schedule-field-label">运行输入 JSON</span><textarea className="ao-schedule-json-editor" rows={7} value={draft.inputsText} onChange={(event) => { setDraft({ ...draft, inputsText: event.target.value }) }} /></label>
+              <label className="ao-schedule-field"><span className="ao-schedule-checkbox-row"><input type="checkbox" checked={draft.enabled} onChange={(event) => { setDraft({ ...draft, enabled: event.target.checked }) }} /><span>启用计划</span></span></label>
             </section>
-            <footer className="ao-capability-dialog-footer"><span /><div className="ao-capability-actions"><button type="button" className="btn-secondary btn-sm" onClick={() => { setDraft(null) }}>取消</button><button type="submit" className="btn-primary btn-sm" disabled={busy === 'save'}>{busy === 'save' ? '保存中…' : '保存'}</button></div></footer>
+            <footer className="ao-schedule-dialog-footer"><span /><div className="ao-schedule-actions"><button type="button" className="btn-secondary btn-sm" onClick={() => { setDraft(null) }}>取消</button><button type="submit" className="btn-primary btn-sm" disabled={busy === 'save'}>{busy === 'save' ? '保存中…' : '保存'}</button></div></footer>
           </form>
         </div>
       )}

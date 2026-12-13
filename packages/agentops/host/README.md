@@ -37,6 +37,8 @@ The package serves these routes:
 | `GET /api/agentops/surfaces/asset?digest=<sha256>` | One content-addressed PNG, JPEG, WebP, or GIF published with a surface |
 | `GET /api/agentops/tools` | The legacy tool catalogue and each tool's DSH migration target |
 
+Scheduled entries pin both `workflow_id` and `agent_preset`. A due entry creates a Session for that Agent preset and sends one fixed `dag_run` instruction with the stored inputs. It does not create the generic `agentops` dispatcher, and it tells the target Agent not to rerun nodes, start other workflows, query business data, or write knowledge. When `agent_preset` is empty, the runtime infers it only if every agent node in the workflow names the same preset; otherwise triggering fails visibly.
+
 -----
 
 <a id="understand-the-implementation"></a>
@@ -52,8 +54,11 @@ The package serves these routes:
 | `src/tool-catalog.ts` | Tool catalogue and DSH migration targets for the permission matrix |
 | `src/surfaces.ts` | Surface storage, image assets, publication routes, and the `present_content` tool |
 | `src/dsh.ts` | Plugin entry and route registration |
+| `src/preset-catalog.ts` | Read-only Agent preset discovery and Skill dependency readiness |
 
 The tool catalogue comes from `agentops/mappings/tool-map.yaml`, which lists each legacy tool's display name, description, allowed business domains, and approval requirement, plus the DSH plugin and tool that replaced it. A tool with no DSH equivalent carries a `note` saying why.
+
+The `agent_preset_catalog` tool gives a dispatcher a bounded, read-only roster and routing summary. `list` omits hidden presets and reports broken or dependency-unready rows; `read` returns tools, knowledge bases, output artifacts, and Skill readiness without the full system prompt. The `system_ops` Agent declares `system-ops-guide` in `required_skills`, so a missing or disabled Skill is visible before delegation.
 
 </details>
 

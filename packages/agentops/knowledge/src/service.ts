@@ -1,4 +1,6 @@
-import { KnowledgeStore } from './store.js'
+import { createHash } from 'node:crypto'
+
+import { KnowledgeStore, KnowledgeVersionConflictError } from './store.js'
 import type { AddDocumentInput, AddDocumentResult } from './store.js'
 import { isFlatWikiSpace } from './wiki.js'
 import type { SqliteKnowledgeRepository } from './sqlite.js'
@@ -56,8 +58,43 @@ export class KnowledgeService {
    */
   addDocument(input: AddDocumentInput): AddDocumentResult {
     const result = this.store.addDocument(isFlatWikiSpace(input.spaceId) ? { ...input, categoryPath: '' } : input)
-    this.repository.saveDocument(result)
+    this.repository.saveDocument(result, input.expectedVersion)
     return result
+  }
+
+  /**
+   * Append one reviewed revision to an existing document under compare-and-swap.
+   * @param input - target identity, expected version, revision text, and timestamp.
+   * @returns the newly accepted document metadata.
+   */
+  appendRevision(input: {
+    documentId: string
+    expectedVersion: number
+    content: string
+    now?: string
+  }): DocumentMeta {
+    const current = this.repository.listDocuments().find(document => document.id === input.documentId)
+    if (current === undefined) throw new Error(`unknown knowledge document: ${input.documentId}`)
+    if (current.currentVersion !== input.expectedVersion) {
+      throw new KnowledgeVersionConflictError(input.documentId, input.expectedVersion, current.currentVersion)
+    }
+    const previous = this.chunksOf(input.documentId).map(chunk => chunk.text).join('\n\n')
+    const content = `${previous}\n\n${input.content.trim()}\n`
+    const contentHash = createHash('sha256').update(content).digest('hex')
+    const result = this.addDocument({
+      id: input.documentId,
+      spaceId: current.spaceId,
+      categoryPath: current.categoryPath,
+      tags: current.tags,
+      title: current.title,
+      mime: current.mime,
+      text: content,
+      contentHash,
+      parser: 'agentops-evaluation-revision@1',
+      now: input.now ?? new Date().toISOString(),
+      expectedVersion: input.expectedVersion,
+    })
+    return result.meta
   }
 
   /**

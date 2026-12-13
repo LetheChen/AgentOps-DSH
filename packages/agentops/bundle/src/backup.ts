@@ -9,11 +9,12 @@
 
 import { createHash } from 'node:crypto'
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
-import { basename, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 
 export interface BackupFile {
   name: string
+  kind: 'database' | 'asset'
   bytes: number
   sha256: string
 }
@@ -27,7 +28,10 @@ export interface BackupManifest {
 }
 
 /** Directory names the AgentOps stack owns under `$DSH_HOME/agentops`. */
-export const KNOWN_DATABASES = ['knowledge.db', 'tasks.db', 'runs.db'] as const
+export const KNOWN_DATABASES = ['knowledge.db', 'tasks.db', 'agentops.db', 'runs.db', 'evaluation.db'] as const
+
+/** Non-database assets required to reproduce evaluation behavior after restore. */
+export const KNOWN_ASSETS = ['evaluation/standards'] as const
 
 function sha256Of(path: string): string {
   return createHash('sha256').update(readFileSync(path)).digest('hex')
@@ -63,7 +67,19 @@ export function backupDatabases(
     } finally {
       db.close()
     }
-    files.push({ name, bytes: statSync(target).size, sha256: sha256Of(target) })
+    files.push({ name, kind: 'database', bytes: statSync(target).size, sha256: sha256Of(target) })
+  }
+
+  for (const relative of KNOWN_ASSETS) {
+    const sourceDir = join(dataDir, relative)
+    if (!existsSync(sourceDir)) continue
+    for (const entry of listFilesRecursive(sourceDir)) {
+      const name = `${relative}/${entry.replaceAll('\\', '/')}`
+      const target = join(outDir, name)
+      mkdirSync(dirname(target), { recursive: true })
+      copyFileSync(join(sourceDir, entry), target)
+      files.push({ name, kind: 'asset', bytes: statSync(target).size, sha256: sha256Of(target) })
+    }
   }
 
   const manifest: BackupManifest = {
@@ -111,7 +127,7 @@ export function restoreBackup(
     const hasLiveData = manifest.files.some(file => existsSync(join(targetDir, file.name)))
     if (hasLiveData) {
       safetyBackup = join(root, `pre-restore-${backupFolderName()}`)
-      backupDatabases(targetDir, safetyBackup, manifest.files.map(file => file.name))
+      backupDatabases(targetDir, safetyBackup)
     }
   }
   const restored: string[] = []
@@ -120,7 +136,9 @@ export function restoreBackup(
     const source = join(backupDir, file.name)
     if (!existsSync(source)) { rejected.push(file.name); continue }
     if (sha256Of(source) !== file.sha256) { rejected.push(file.name); continue }
-    copyFileSync(source, join(targetDir, file.name))
+    const target = join(targetDir, file.name)
+    mkdirSync(dirname(target), { recursive: true })
+    copyFileSync(source, target)
     restored.push(file.name)
   }
   return { restored, rejected, ...(safetyBackup === undefined ? {} : { safetyBackup }) }
@@ -146,6 +164,16 @@ export function listBackups(root: string): { name: string; path: string; created
 /** Default backup folder name for a timestamp. */
 export function backupFolderName(now: Date = new Date()): string {
   return now.toISOString().replace(/[:.]/g, '-')
+}
+
+function listFilesRecursive(root: string, prefix = ''): string[] {
+  const result: string[] = []
+  for (const entry of readdirSync(join(root, prefix), { withFileTypes: true })) {
+    const relative = prefix === '' ? entry.name : join(prefix, entry.name)
+    if (entry.isDirectory()) result.push(...listFilesRecursive(root, relative))
+    else if (entry.isFile()) result.push(relative)
+  }
+  return result.sort()
 }
 
 export { basename }

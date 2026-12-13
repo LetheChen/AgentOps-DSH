@@ -48,6 +48,7 @@ export interface AgentSummary {
   readonly allowed_tools: readonly string[]
   readonly denied_tools: readonly string[]
   readonly knowledge_bases: readonly string[]
+  readonly required_skills: readonly string[]
   readonly timeout_seconds: number
   readonly max_concurrent_runs: number
   readonly cost_limit_per_run: number | null
@@ -320,6 +321,7 @@ function summaryOf(
     allowed_tools: definition.permissions.allowedTools,
     denied_tools: definition.permissions.deniedTools,
     knowledge_bases: definition.knowledgeBases ?? [],
+    required_skills: definition.requiredSkills ?? [],
     timeout_seconds: definition.timeoutSeconds ?? 0,
     max_concurrent_runs: definition.maxConcurrentRuns ?? 0,
     cost_limit_per_run: definition.costLimitPerRun ?? null,
@@ -345,6 +347,7 @@ function invalidSummary(fileName: string, issues: readonly string[]): AgentSumma
     allowed_tools: [],
     denied_tools: [],
     knowledge_bases: [],
+    required_skills: [],
     timeout_seconds: 0,
     max_concurrent_runs: 0,
     cost_limit_per_run: null,
