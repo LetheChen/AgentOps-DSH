@@ -52,7 +52,7 @@ export type {
 } from './hosting.ts'
 export { HOSTING_TOOL_NAMES } from './hosting-tools.ts'
 export { ReleaseApi, RELEASE_ENDPOINT_PREFIX } from './release-api.ts'
-export type { ReleaseApiResult, ReleaseExecuteBody, ReleasePlanBody } from './release-api.ts'
+export type { ReleaseApiResult, ReleaseExecuteBody, ReleaseOperations, ReleasePlanBody } from './release-api.ts'
 export { BuildJobService } from './build-job.ts'
 export type { BuildDoneFrame, BuildJobSnapshot, BuildLogLine } from './build-job.ts'
 export type { LocalCommandOutput } from './local-runner.ts'

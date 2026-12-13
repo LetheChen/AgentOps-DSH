@@ -1,13 +1,12 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { ReleaseApi } from '../src/release-api.ts'
-import type { DeploymentService } from '../src/service.ts'
+import { ReleaseApi, type ReleaseOperations } from '../src/release-api.ts'
 import { DeploymentError } from '../src/types.ts'
 
-function fakeService(overrides: Partial<DeploymentService> = {}): DeploymentService {
-  return {
-    async plan(request: { instanceId: string }) {
+function fakeService(overrides: Partial<ReleaseOperations> = {}): ReleaseOperations {
+  const base: ReleaseOperations = {
+    async plan(request) {
       return {
         instanceId: request.instanceId,
         mode: 'update' as const,
@@ -32,8 +31,8 @@ function fakeService(overrides: Partial<DeploymentService> = {}): DeploymentServ
     async status() {
       return { current: null, previousHealthy: null, liveImageId: null, journal: [] }
     },
-    ...overrides,
-  } as unknown as DeploymentService
+  }
+  return { ...base, ...overrides }
 }
 
 void test('plan returns a token and release consumes it once', async () => {
@@ -67,7 +66,7 @@ void test('release refuses a token issued for another instance', async () => {
 void test('release refuses when the manifest digest changed after approval', async () => {
   let calls = 0
   const service = fakeService({
-    async plan(request: { instanceId: string }) {
+    async plan(request) {
       calls += 1
       return {
         instanceId: request.instanceId,

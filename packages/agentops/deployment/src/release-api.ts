@@ -12,8 +12,25 @@
 import { randomUUID } from 'node:crypto'
 
 import type { BuildJobService } from './build-job.ts'
-import type { DeploymentService } from './service.ts'
+import type {
+  DeploymentActionResult,
+  DeploymentPlanResult,
+  DeploymentRequest,
+} from './service.ts'
+import type { DeploymentStatus } from './types.ts'
 import { DeploymentError } from './types.ts'
+
+/**
+ * Deployment operations the one-click release surface consumes.
+ *
+ * The release path needs a plan, a release, and a status read; the rest of
+ * `DeploymentService` stays owned by the deployment package.
+ */
+export interface ReleaseOperations {
+  plan(request: DeploymentRequest): Promise<DeploymentPlanResult>
+  release(request: DeploymentRequest): Promise<DeploymentActionResult>
+  status(request: DeploymentRequest): Promise<DeploymentStatus & { readonly liveImageId: string | null }>
+}
 
 /** Prefix below the connection `/api` channel. */
 export const RELEASE_ENDPOINT_PREFIX = 'agentops/deployment'
@@ -52,7 +69,7 @@ export type ReleaseApiResult =
  * - `POST /api/agentops/deployment/status`
  */
 export class ReleaseApi {
-  readonly #service: DeploymentService
+  readonly #service: ReleaseOperations
   readonly #builds: BuildJobService | undefined
   readonly #grants = new Map<string, ApprovalGrant>()
 
@@ -60,7 +77,7 @@ export class ReleaseApi {
    * @param service - deployment service shared with the Agent tools.
    * @param builds - optional build jobs for the image build endpoint.
    */
-  constructor(service: DeploymentService, builds?: BuildJobService) {
+  constructor(service: ReleaseOperations, builds?: BuildJobService) {
     this.#service = service
     this.#builds = builds
   }
