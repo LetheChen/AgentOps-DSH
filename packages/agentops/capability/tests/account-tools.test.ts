@@ -85,7 +85,7 @@ void test('web_login_fill selects the same-origin page and sends its pageId with
       isError: false,
       content: [{
         type: 'text',
-        text: ['## Pages', '5: 辰安科技协同办公系统 (https://oa.example.com/seeyon/main.do?admin=true) [selected]', '9: Other (https://other.example.com/)'].join('\n'),
+        text: ['## Pages', '5: 安安科技协同办公系统 (https://oa.example.com/seeyon/main.do?admin=true) [selected]', '9: Other (https://other.example.com/)'].join('\n'),
       }],
     },
     { isError: false, content: [{ type: 'text', text: 'Successfully filled out the form' }] },
