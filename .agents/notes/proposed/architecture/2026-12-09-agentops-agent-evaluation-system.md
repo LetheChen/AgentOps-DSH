@@ -70,7 +70,7 @@ Task-center, DAG, knowledge, security, Session, and evaluation stores keep separ
 
 ### Trusted precondition contract
 
-A `PreconditionSnapshot` is not inferred from the target Agent's prose. DAG lifecycle owners and explicit business integrations publish typed `EvidenceClaim<T>` values with value, source, subject, scope, observed time, optional valid-until time, provenance digest, and confidence. Missing, expired, conflicting, or self-asserted facts become `unknown` or `insufficient_evidence`.
+A `PreconditionSnapshot` is not inferred from the target Agent's prose. DAG lifecycle owners and explicit business integrations publish typed `EvidenceClaim<T>` values with value, source, subject, scope, observed time, optional valid-until time, evidence digest, and confidence. Missing, expired, conflicting, or self-asserted facts become `unknown` or `insufficient_evidence`.
 
 The target Agent cannot author trusted path-selection facts. A business integration may provide authentication or record state through an explicit provider, and volatile facts are revalidated at the step boundary when the standard requires it. `sessionReused` proves only that Session state was reused, never that remote authentication remains valid.
 

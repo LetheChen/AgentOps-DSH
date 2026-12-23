@@ -70,7 +70,7 @@ DAG 运行数据库拥有事务性 outbox 表。终态 DAG 尝试更新与其 ou
 
 ### 可信前置条件契约
 
-`PreconditionSnapshot` 不从目标 Agent 的正文中推断。DAG 生命周期所有者和显式业务集成发布类型化 `EvidenceClaim<T>`，包含值、来源、主体、范围、观察时间、可选有效期、来源摘要和置信度。缺失、过期、冲突或自我声明的事实变成 `unknown` 或 `insufficient_evidence`。
+`PreconditionSnapshot` 不从目标 Agent 的正文中推断。DAG 生命周期所有者和显式业务集成发布类型化 `EvidenceClaim<T>`，包含值、来源、主体、范围、观察时间、可选有效期、证据摘要和置信度。缺失、过期、冲突或自我声明的事实变成 `unknown` 或 `insufficient_evidence`。
 
 目标 Agent 不能写入可信路径选择事实。业务集成可以通过显式提供方给出认证或记录状态，易变事实在标准要求时于步骤边界重新验证。`sessionReused` 只证明复用 Session 状态，绝不证明远端认证仍然有效。
 
