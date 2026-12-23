@@ -141,6 +141,25 @@ export class DeploymentService {
       })
     }
     const artifact = await this.#verifyArtifact(resolved.config, mode)
+    const existing = this.#journal.findByReleaseId(resolved.config.instanceId, artifact.manifest.releaseId)
+    if (existing?.state === 'healthy') {
+      if (existing.manifestDigest !== artifact.manifestDigest) {
+        throw new DeploymentError('DEPLOYMENT_MANIFEST_INVALID', `release ${artifact.manifest.releaseId} already exists with a different manifest`, {
+          action: 'Build a new release before deploying again.',
+        })
+      }
+      return {
+        instanceId: resolved.config.instanceId,
+        releaseUid: existing.releaseUid,
+        releaseId: existing.releaseId,
+        state: existing.state,
+        manifest: existing.manifest ?? artifact.manifest,
+        backupTag: existing.backupTag,
+        backupImageId: existing.backupImageId,
+        imageId: existing.imageId,
+        steps: existing.steps.map(step => step.name),
+      }
+    }
     await this.#verifyReleaseScript(resolved, request.signal)
     const claimed = this.#journal.claim({
       instanceId: resolved.config.instanceId,
@@ -156,13 +175,15 @@ export class DeploymentService {
       await this.#ensureRemoteDirectory(resolved, workDir, request.signal)
       for (const file of artifact.files) {
         await this.#ensureRemoteDirectory(resolved, posix.dirname(file.remotePath), request.signal)
-        await this.#transport.upload(resolved.sshConfig, resolved.credential, file.localPath, file.remotePath, request.signal)
-        const remote = await this.#run(resolved, ['sha256sum', file.remotePath], request.signal)
+        const partPath = `${file.remotePath}.part`
+        await this.#transport.upload(resolved.sshConfig, resolved.credential, file.localPath, partPath, request.signal)
+        const remote = await this.#run(resolved, ['sha256sum', partPath], request.signal)
         if (remote.exitCode !== 0 || remote.stdout.trim().split(/\s+/)[0] !== file.sha256) {
           throw new DeploymentError('DEPLOYMENT_ARTIFACT_INVALID', `remote artifact hash mismatch: ${file.relativePath}`, {
             action: 'Re-upload the artifact and retry after verifying the release manifest.',
           })
         }
+        await this.#expectSuccess(resolved, ['mv', '-f', partPath, file.remotePath], request.signal)
       }
       this.#journal.recordStep(claimed.releaseUid, {
         name: 'artifacts-uploaded', status: 'passed', at: new Date().toISOString(),

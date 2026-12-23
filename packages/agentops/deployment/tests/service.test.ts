@@ -19,6 +19,7 @@ const KEY: MasterKey = { key: Buffer.alloc(32, 7), source: 'env' }
 class FakeTransport implements DeploymentTransport {
   image = 'sha256:1111111111111111111111111111111111111111'
   releaseOutcome: number | null = 0
+  uploadFailures = 0
   scriptHash = 'a'.repeat(64)
   readonly uploaded = new Map<string, string>()
   readonly tags: string[] = []
@@ -26,6 +27,10 @@ class FakeTransport implements DeploymentTransport {
   async probeHostKey(): Promise<string> { return 'SHA256:pin' }
 
   async upload(_config: DeploymentSshConfig, _credential: DeploymentSshCredential, localPath: string, remotePath: string): Promise<void> {
+    if (this.uploadFailures > 0) {
+      this.uploadFailures -= 1
+      throw new DeploymentError('DEPLOYMENT_ARTIFACT_INVALID', 'upload interrupted: Keepalive timeout')
+    }
     this.uploaded.set(remotePath, localPath)
   }
 
@@ -209,6 +214,52 @@ void test('plan records the remote script verification step', async () => {
   try {
     const result = await h.service.plan({ agentPreset: 'deploy_operator', instanceId: 'app-production', mode: 'update' })
     assert.deepEqual(result.steps, ['artifact-verified', 'ssh-verified', 'remote-script-verified', 'remote-preflight-passed'])
+  } finally {
+    h.journal.close()
+    h.capabilities.close()
+    await rm(h.dir, { recursive: true, force: true })
+  }
+})
+
+void test('retries a failed upload with the same release id and preserves the failed attempt', async () => {
+  const h = await fixture()
+  try {
+    h.transport.uploadFailures = 1
+    await assert.rejects(
+      h.service.release({ agentPreset: 'deploy_operator', instanceId: 'app-production', mode: 'update' }),
+      (error: unknown) => error instanceof DeploymentError && error.code === 'DEPLOYMENT_ARTIFACT_INVALID',
+    )
+    const failed = await h.service.status({ agentPreset: 'deploy_operator', instanceId: 'app-production' })
+    assert.equal(failed.current?.state, 'failed')
+    assert.equal(failed.current?.errorMessage, 'upload interrupted: Keepalive timeout')
+    assert.equal(h.store.lease('app-production'), null)
+
+    const retried = await h.service.release({ agentPreset: 'deploy_operator', instanceId: 'app-production', mode: 'update' })
+    assert.equal(retried.state, 'healthy')
+    assert.equal(retried.releaseId, 'build-1')
+    assert.equal(retried.imageId, 'sha256:2222222222222222222222222222222222222222')
+    const status = await h.service.status({ agentPreset: 'deploy_operator', instanceId: 'app-production' })
+    assert.equal(status.current?.state, 'healthy')
+    assert.equal(status.current?.steps[0]?.name, 'previous-attempt-failed')
+    assert.match(status.current?.steps[0]?.detail ?? '', /Keepalive timeout/)
+  } finally {
+    h.journal.close()
+    h.capabilities.close()
+    await rm(h.dir, { recursive: true, force: true })
+  }
+})
+
+void test('returns an existing healthy release without re-uploading the same manifest', async () => {
+  const h = await fixture()
+  try {
+    const first = await h.service.release({ agentPreset: 'deploy_operator', instanceId: 'app-production', mode: 'update' })
+    const uploadedBefore = h.transport.uploaded.size
+    const second = await h.service.release({ agentPreset: 'deploy_operator', instanceId: 'app-production', mode: 'update' })
+    assert.equal(second.releaseUid, first.releaseUid)
+    assert.equal(second.state, 'healthy')
+    assert.equal(second.imageId, first.imageId)
+    assert.equal(h.transport.uploaded.size, uploadedBefore)
+    assert.equal(h.store.lease('app-production'), null)
   } finally {
     h.journal.close()
     h.capabilities.close()

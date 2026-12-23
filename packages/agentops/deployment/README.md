@@ -31,6 +31,8 @@ The release journal is stored at `$DSH_HOME/agentops/deployment.db` by default. 
 
 The owner-only `POST /api/agentops/deployment/{plan,release,status}` routes serve the page's one-click release path without a model turn. `plan` returns a ten-minute, single-use token bound to the instance and manifest digest; `release` re-plans, refuses a changed digest, and only then calls the same `DeploymentService` used by the Agent tools.
 
+Release retries are safe: retrying a failed release with the same manifest reuses its release identity and records a `previous-attempt-failed` step; repeating an already healthy release with the same manifest returns the recorded result without re-uploading. Large artifacts upload to a `.part` file that is hash-verified before replacing the final artifact.
+
 Reference entrypoints live in `scripts/`: `build-image.ps1` syncs a project build context, builds the image, and exports the archive on Windows; `deploy-image.sh` performs the locked remote image backup, migration, application-only recreation, health check, and rollback. An artifact-build instance and its deployment instance must use compatible artifact roots so manifest paths match exactly.
 
 ## Configuration

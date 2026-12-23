@@ -33,6 +33,8 @@ Default release journal：`$DSH_HOME/agentops/deployment.db`。如果组合了 `
 
 owner-only 的 `POST /api/agentops/deployment/{plan,release,status}` 路由承载页面一键部署，不经过模型轮次。`plan` 返回十分钟有效、绑定实例与 manifest 摘要的一次性令牌；`release` 会重新预检，摘要变化则拒绝，之后调用与 Agent 工具相同的 `DeploymentService`。
 
+发布重试是安全的：同一 manifest 发布失败后重试会复用其 release identity，并记录 `previous-attempt-failed` step；对已 healthy 的同一 manifest 再次发布直接返回已有结果，不会重复上传。大产物先上传到 `.part` 临时文件，校验哈希通过后再替换最终产物。
+
 参考入口位于 `scripts/`：`build-image.ps1` 在 Windows 上同步项目构建上下文、构建镜像并导出归档；`deploy-image.sh` 执行带锁的远端镜像备份、迁移、仅重建应用、健康检查与回滚。artifact-build instance 与 deployment instance 必须使用兼容的 artifact 根，确保 manifest 路径完全一致。
 
 <a id="configuration"></a>
