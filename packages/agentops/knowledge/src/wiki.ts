@@ -98,6 +98,10 @@ export interface KnowledgeMemoryNode {
   readonly title: string
   readonly summary: string
   readonly tags: readonly string[]
+  /** Readable document ids referenced by this document's content. */
+  readonly references: readonly string[]
+  /** Distinct host-process search calls that returned this document. */
+  readonly retrievalCount: number
   readonly updatedAt: string
   readonly version: number
   readonly pageType: WikiPageType | 'document'

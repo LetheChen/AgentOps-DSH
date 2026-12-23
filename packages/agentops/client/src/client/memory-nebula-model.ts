@@ -2,7 +2,10 @@
  * Pure model for the remembered AgentOps star map.
  *
  * The nebula combines admitted tasks, durable Decision memories and searchable
- * knowledge pages. Layout is deterministic so visual position never changes
+ * knowledge pages. Knowledge points form a flat graph: shared tags pull them
+ * into small star domains, explicit content references connect them into star
+ * chains, and each knowledge point gets a role from its content degree, age and
+ * retrieval heat. Layout is deterministic so visual position never changes
  * between refreshes for the same data.
  *
  * @module @agentops/dsh-client/memory-nebula-model
@@ -12,7 +15,7 @@ import type { TaskCenterTask } from './task-center-model.ts'
 import type { KnowledgeMemoryNode } from './knowledge-wiki-api.ts'
 
 /** Kinds of records the nebula can show as nodes. */
-export type MemoryKind = 'task' | 'memory' | 'knowledge' | 'domain' | 'subdomain' | 'tag'
+export type MemoryKind = 'task' | 'memory' | 'knowledge'
 /** Display modes that select which node kinds are visible. */
 export type MemoryMode = 'overview' | 'tasks' | 'memories'
 
@@ -21,9 +24,21 @@ export const MEMORY_KIND_LABELS: Readonly<Record<MemoryKind, string>> = {
   task: '任务',
   memory: '决策记忆',
   knowledge: '知识文档',
-  domain: '知识域',
-  subdomain: '细分领域',
-  tag: '知识标签',
+}
+
+/** Knowledge-point roles ordered from core to isolated. */
+export const STAR_ROLES = ['primary', 'star', 'planet', 'satellite', 'pulsar', 'dark'] as const
+/** Role of one knowledge point in the star graph. */
+export type StarRole = (typeof STAR_ROLES)[number]
+
+/** Chinese labels for the knowledge-point roles. */
+export const STAR_ROLE_LABELS: Readonly<Record<StarRole, string>> = {
+  primary: '主星',
+  star: '恒星',
+  planet: '行星',
+  satellite: '卫星',
+  pulsar: '脉冲星',
+  dark: '暗星/流浪星',
 }
 
 /** One durable decision memory record. */
@@ -63,10 +78,12 @@ export interface NebulaNode {
   importance: number
   lastViewedAt: number
   cluster: string
-  domainId?: string
-  subdomain?: string
+  categoryPath?: string
   sourceRef?: string
   taskId?: string
+  starRole?: StarRole
+  degree?: number
+  retrievalCount?: number
   x: number
   y: number
   z: number
@@ -116,38 +133,59 @@ export const MEMORY_STATUS_LABELS: Record<string, string> = {
   obsolete: '已过时',
 }
 
-const CATEGORY_COLORS: Record<string, string> = {
+const MEMORY_COLORS: Record<string, string> = {
   decision: '#5EEAD4',
   constraint: '#60A5FA',
   convention: '#A78BFA',
   lesson: '#F59E0B',
   proposal: '#F472B6',
-  task: '#F59E0B',
-  knowledge: '#60A5FA',
-  domain: '#22D3EE',
-  subdomain: '#A78BFA',
-  tag: '#FBBF24',
+}
+
+const STAR_ROLE_COLORS: Record<StarRole, string> = {
+  primary: '#FDE68A',
+  star: '#22D3EE',
+  planet: '#60A5FA',
+  satellite: '#A78BFA',
+  pulsar: '#F472B6',
+  dark: '#64748B',
+}
+
+const STAR_ROLE_RADII: Record<StarRole, number> = {
+  primary: 30,
+  star: 22,
+  planet: 15,
+  satellite: 10,
+  pulsar: 18,
+  dark: 8,
+}
+
+const STAR_ROLE_OPACITY: Record<StarRole, number> = {
+  primary: 1,
+  star: 0.95,
+  planet: 0.85,
+  satellite: 0.7,
+  pulsar: 1,
+  dark: 0.42,
 }
 
 /**
  * Resolve the display color of one node.
- * @param node - the node whose kind and category select the color.
+ * @param node - the node whose kind, category and star role select the color.
  * @returns the hex color for the node.
  */
-export function nodeColor(node: Pick<NebulaNode, 'kind' | 'category'>): string {
-  if (node.kind === 'memory') return CATEGORY_COLORS[node.category] ?? '#5EEAD4'
-  return CATEGORY_COLORS[node.kind] ?? '#94A3B8'
+export function nodeColor(node: { kind: MemoryKind; category?: string; starRole?: StarRole }): string {
+  if (node.kind === 'memory') return MEMORY_COLORS[node.category ?? ''] ?? '#5EEAD4'
+  if (node.kind === 'knowledge') return STAR_ROLE_COLORS[node.starRole ?? 'planet']
+  return '#F59E0B'
 }
 
 /**
  * Node radius in world units, shared by force collision and rendering.
- * @param node - the node whose kind and importance set the radius.
+ * @param node - the node whose kind, importance and role set the radius.
  * @returns the node radius in world units.
  */
-export function nodeRadius(node: Pick<NebulaNode, 'kind' | 'importance'>): number {
-  if (node.kind === 'domain') return 32
-  if (node.kind === 'subdomain') return 20
-  if (node.kind === 'tag') return 10 + node.importance * 5
+export function nodeRadius(node: { kind: MemoryKind; importance: number; starRole?: StarRole }): number {
+  if (node.kind === 'knowledge') return STAR_ROLE_RADII[node.starRole ?? 'planet']
   if (node.kind === 'task') return 13 + node.importance * 7
   return 8 + node.importance * 8
 }
@@ -187,28 +225,50 @@ export function memoryTimestamp(decision: Pick<DecisionMemory, 'updatedAt' | 'cr
   return Number.isFinite(value) ? value : Date.now()
 }
 
-function hash(text: string): number {
-  let value = 2166136261
-  for (let index = 0; index < text.length; index++) {
-    value ^= text.charCodeAt(index)
-    value = Math.imul(value, 16777619)
-  }
-  return Math.abs(value)
+const EXPIRED_MS = 180 * 86_400_000
+const PULSAR_MIN_RETRIEVAL = 3
+const STAR_MIN_DEGREE = 3
+
+function normalizedTag(tag: string): string {
+  return tag.trim().toLocaleLowerCase()
 }
 
-function position(id: string, kind: MemoryKind, category: string, timestamp: number): { x: number; y: number; z: number } {
-  const seed = hash(`${kind}:${category}:${id}`)
-  const angle = ((seed % 360) / 180) * Math.PI
-  const ageDays = Math.max(0, (Date.now() - timestamp) / 86_400_000)
-  const ageBand = Math.min(3, Math.floor(ageDays / 30))
-  const base = kind === 'task' ? 120 : 230
-  const radius = base + ageBand * 92 + (seed % 70)
-  const height = ((Math.floor(seed / 7) % 160) - 80) * 0.8
-  return {
-    x: Math.cos(angle) * radius,
-    y: Math.sin(angle) * radius * 0.52 + height,
-    z: Math.sin(angle) * radius * 0.38,
+function documentTags(document: KnowledgeMemoryNode): string[] {
+  const raw = [...document.tags, document.spaceName, ...document.categoryPath.split('/')]
+  const seen = new Set<string>()
+  const tags: string[] = []
+  for (const item of raw) {
+    const label = item.trim()
+    const key = normalizedTag(label)
+    if (label === '' || key === '' || seen.has(key)) continue
+    seen.add(key)
+    tags.push(label)
   }
+  return tags
+}
+
+function anchorTag(tags: readonly string[], frequencies: ReadonlyMap<string, number>): { key: string; label: string } {
+  let label: string | null = null
+  let key = ''
+  let count = -1
+  for (const tag of tags) {
+    const tagKey = normalizedTag(tag)
+    const tagCount = frequencies.get(tagKey) ?? 0
+    if (label === null || tagCount > count || (tagCount === count && tagKey.localeCompare(key) < 0)) {
+      label = tag
+      key = tagKey
+      count = tagCount
+    }
+  }
+  return { key, label: label ?? '知识' }
+}
+
+function preferPrimary(candidate: NebulaNode, current: NebulaNode): boolean {
+  const candidateHeat = candidate.retrievalCount ?? 0
+  const currentHeat = current.retrievalCount ?? 0
+  if (candidateHeat !== currentHeat) return candidateHeat > currentHeat
+  if (candidate.importance !== current.importance) return candidate.importance > current.importance
+  return candidate.id.localeCompare(current.id) < 0
 }
 
 /**
@@ -244,7 +304,9 @@ export function buildMemoryNebula(
         cluster: '任务执行',
         sourceRef: task.taskId,
         taskId: task.taskId,
-        ...position(task.taskId, 'task', task.status, Number.isFinite(timestamp) ? timestamp : Date.now()),
+        x: 0,
+        y: 0,
+        z: 0,
       }
     })
 
@@ -267,112 +329,6 @@ export function buildMemoryNebula(
         lastViewedAt: timestamp,
         cluster: MEMORY_CATEGORY_LABELS[category] ?? category,
         sourceRef: decision.decisionId,
-        ...position(decision.decisionId, 'memory', category, timestamp),
-      }
-    })
-
-  const domainGroups = new Map<string, KnowledgeMemoryNode[]>()
-  for (const document of knowledge) {
-    const group = domainGroups.get(document.spaceId) ?? []
-    group.push(document)
-    domainGroups.set(document.spaceId, group)
-  }
-
-  const domainNodes: NebulaNode[] = [...domainGroups.entries()]
-    .sort(([left], [right]) => left.localeCompare(right))
-    .map(([spaceId, documents]) => {
-      const timestamp = Math.max(...documents.map(document => Date.parse(document.updatedAt) || 0))
-      const spaceName = documents[0]?.spaceName ?? spaceId
-      return {
-        id: `domain:${spaceId}`,
-        kind: 'domain',
-        title: spaceName,
-        summary: `${documents.length} 个知识节点`,
-        tags: [],
-        status: 'active',
-        category: 'domain',
-        risk: 'low',
-        timestamp,
-        importance: 1,
-        lastViewedAt: timestamp,
-        cluster: spaceName,
-        domainId: spaceId,
-        sourceRef: spaceId,
-        x: 0,
-        y: 0,
-        z: 0,
-      }
-    })
-
-  const subdomainGroups = new Map<string, KnowledgeMemoryNode[]>()
-  for (const document of knowledge) {
-    if (document.categoryPath === '') continue
-    const key = `${document.spaceId}\u001f${document.categoryPath}`
-    const group = subdomainGroups.get(key) ?? []
-    group.push(document)
-    subdomainGroups.set(key, group)
-  }
-
-  const subdomainNodes: NebulaNode[] = [...subdomainGroups.entries()]
-    .sort(([left], [right]) => left.localeCompare(right))
-    .map(([key, documents]) => {
-      const [spaceId = '', categoryPath = ''] = key.split('\u001f')
-      const timestamp = Math.max(...documents.map(document => Date.parse(document.updatedAt) || 0))
-      return {
-        id: `subdomain:${spaceId}:${categoryPath}`,
-        kind: 'subdomain',
-        title: categoryPath,
-        summary: documents[0]?.spaceName ?? spaceId,
-        tags: [],
-        status: 'active',
-        category: 'subdomain',
-        risk: 'low',
-        timestamp,
-        importance: 0.88,
-        lastViewedAt: timestamp,
-        cluster: documents[0]?.spaceName ?? spaceId,
-        domainId: spaceId,
-        subdomain: categoryPath,
-        sourceRef: `${spaceId}/${categoryPath}`,
-        x: 0,
-        y: 0,
-        z: 0,
-      }
-    })
-
-  const tagGroups = new Map<string, { label: string; documents: KnowledgeMemoryNode[] }>()
-  for (const document of knowledge) {
-    for (const rawTag of document.tags) {
-      const label = rawTag.trim()
-      if (label === '') continue
-      const key = label.toLocaleLowerCase()
-      const group = tagGroups.get(key) ?? { label, documents: [] }
-      group.documents.push(document)
-      tagGroups.set(key, group)
-    }
-  }
-  const tagNodes: NebulaNode[] = [...tagGroups.entries()]
-    .filter(([, group]) => group.documents.length >= 2)
-    .sort(([left], [right]) => left.localeCompare(right))
-    .slice(0, 120)
-    .map(([key, group]) => {
-      const spaces = new Set(group.documents.map(document => document.spaceId))
-      const timestamp = Math.max(...group.documents.map(document => Date.parse(document.updatedAt) || 0))
-      const crossDomain = spaces.size > 1
-      return {
-        id: `tag:${key}`,
-        kind: 'tag',
-        title: group.label,
-        summary: `${group.documents.length} 个文档 · ${spaces.size} 个知识域${crossDomain ? ' · 跨域关联' : ''}`,
-        tags: [group.label],
-        status: crossDomain ? 'cross_domain' : 'active',
-        category: 'tag',
-        risk: 'low',
-        timestamp,
-        importance: crossDomain ? 0.95 : 0.58,
-        lastViewedAt: timestamp,
-        cluster: crossDomain ? '跨域标签' : group.documents[0]?.spaceName ?? '标签',
-        sourceRef: group.label,
         x: 0,
         y: 0,
         z: 0,
@@ -391,25 +347,42 @@ export function buildMemoryNebula(
           : document.pageType === 'source' || document.pageType === 'entity'
             ? 0.68
             : 0.5
+      const tags = documentTags(document)
       return {
         id: `knowledge:${document.documentId}`,
         kind: 'knowledge',
         title: document.title,
         summary: document.summary,
-        tags: document.tags,
+        tags,
         status: document.status,
         category: document.pageType,
         risk: 'low',
         timestamp: safeTimestamp,
         importance,
         lastViewedAt: safeTimestamp,
-        cluster: document.spaceName,
-        domainId: document.spaceId,
-        subdomain: document.categoryPath,
+        cluster: tags[0] ?? '知识',
+        categoryPath: document.categoryPath,
         sourceRef: document.documentId,
-        ...position(document.documentId, 'knowledge', document.pageType, safeTimestamp),
+        retrievalCount: document.retrievalCount,
+        x: 0,
+        y: 0,
+        z: 0,
       }
     })
+
+  const tagFrequencies = new Map<string, number>()
+  for (const node of knowledgeNodes) {
+    for (const tag of node.tags) {
+      const key = normalizedTag(tag)
+      tagFrequencies.set(key, (tagFrequencies.get(key) ?? 0) + 1)
+    }
+  }
+  const anchorKeys = new Map<string, string>()
+  for (const node of knowledgeNodes) {
+    const anchor = anchorTag(node.tags, tagFrequencies)
+    anchorKeys.set(node.id, anchor.key)
+    node.cluster = anchor.label
+  }
 
   const taskIds = new Map(tasks.map(task => [task.taskId, `task:${task.taskId}`]))
   const links: NebulaLink[] = []
@@ -436,33 +409,77 @@ export function buildMemoryNebula(
     })
   }
 
-  const domainIdBySpace = new Map(knowledge.map(document => [document.spaceId, `domain:${document.spaceId}`]))
-  const subdomainId = (document: KnowledgeMemoryNode): string => `subdomain:${document.spaceId}:${document.categoryPath}`
-  const linkedSubdomains = new Set<string>()
+  const knowledgeIds = new Set(knowledgeNodes.map(node => node.id))
+  const referencePairs = new Set<string>()
   for (const document of knowledge) {
     const source = `knowledge:${document.documentId}`
-    const domainId = domainIdBySpace.get(document.spaceId)
-    if (domainId !== undefined) {
-      const parentId = document.categoryPath === '' ? domainId : subdomainId(document)
-      if (parentId !== domainId && !linkedSubdomains.has(parentId)) {
-        linkedSubdomains.add(parentId)
-        links.push({ id: `contain:${domainId}:${parentId}`, source: domainId, target: parentId, kind: 'contains' })
-      }
-      links.push({ id: `contain:${parentId}:${source}`, source: parentId, target: source, kind: 'contains' })
-    }
     if (document.sourceTaskId !== null) {
       const task = taskIds.get(document.sourceTaskId)
       if (task !== undefined) links.push({ id: `knowledge-task:${document.documentId}`, source, target: task, kind: 'originated_from' })
     }
-    for (const rawTag of document.tags) {
-      const tagId = `tag:${rawTag.trim().toLocaleLowerCase()}`
-      if (tagNodes.some(node => node.id === tagId)) {
-        links.push({ id: `tagged:${document.documentId}:${tagId}`, source, target: tagId, kind: 'tagged' })
-      }
+    for (const targetId of document.references) {
+      const target = `knowledge:${targetId}`
+      if (target === source || !knowledgeIds.has(target)) continue
+      const first = source < target ? source : target
+      const second = source < target ? target : source
+      const pair = `${first}\u001f${second}`
+      if (referencePairs.has(pair)) continue
+      referencePairs.add(pair)
+      links.push({ id: `reference:${first}:${second}`, source: first, target: second, kind: 'references' })
     }
   }
 
-  return { nodes: [...domainNodes, ...subdomainNodes, ...tagNodes, ...taskNodes, ...memoryNodes, ...knowledgeNodes], links }
+  const degreeByNode = new Map<string, number>()
+  for (const link of links) {
+    if (link.kind !== 'references') continue
+    degreeByNode.set(link.source, (degreeByNode.get(link.source) ?? 0) + 1)
+    degreeByNode.set(link.target, (degreeByNode.get(link.target) ?? 0) + 1)
+  }
+
+  const maxDegreeByAnchor = new Map<string, number>()
+  const candidateByAnchor = new Map<string, NebulaNode>()
+  for (const node of knowledgeNodes) {
+    const degree = degreeByNode.get(node.id) ?? 0
+    node.degree = degree
+    if (degree === 0) continue
+    const anchorKey = anchorKeys.get(node.id) ?? ''
+    const best = maxDegreeByAnchor.get(anchorKey) ?? 0
+    const candidate = candidateByAnchor.get(anchorKey)
+    if (degree > best) {
+      maxDegreeByAnchor.set(anchorKey, degree)
+      candidateByAnchor.set(anchorKey, node)
+    } else if (degree === best && (candidate === undefined || preferPrimary(node, candidate))) {
+      candidateByAnchor.set(anchorKey, node)
+    }
+  }
+  const primaryIds = new Set<string>()
+  for (const [anchorKey, degree] of maxDegreeByAnchor) {
+    if (degree < 2) continue
+    const candidate = candidateByAnchor.get(anchorKey)
+    if (candidate !== undefined) primaryIds.add(candidate.id)
+  }
+
+  const now = Date.now()
+  for (const node of knowledgeNodes) {
+    const degree = node.degree ?? 0
+    if (now - node.timestamp > EXPIRED_MS) {
+      node.starRole = 'dark'
+    } else if ((node.retrievalCount ?? 0) >= PULSAR_MIN_RETRIEVAL) {
+      node.starRole = 'pulsar'
+    } else if (degree === 0) {
+      node.starRole = 'dark'
+    } else if (primaryIds.has(node.id)) {
+      node.starRole = 'primary'
+    } else if (degree >= STAR_MIN_DEGREE) {
+      node.starRole = 'star'
+    } else if (degree === 1) {
+      node.starRole = 'satellite'
+    } else {
+      node.starRole = 'planet'
+    }
+  }
+
+  return { nodes: [...taskNodes, ...memoryNodes, ...knowledgeNodes], links }
 }
 
 /**
@@ -473,7 +490,7 @@ export function buildMemoryNebula(
  */
 export function modeVisible(node: NebulaNode, mode: MemoryMode): boolean {
   if (mode === 'tasks') return node.kind === 'task'
-  if (mode === 'memories') return node.kind === 'memory' || node.kind === 'knowledge' || node.kind === 'domain' || node.kind === 'subdomain' || node.kind === 'tag'
+  if (mode === 'memories') return node.kind === 'memory' || node.kind === 'knowledge'
   return true
 }
 
@@ -490,11 +507,13 @@ export function decayFactor(node: Pick<NebulaNode, 'timestamp' | 'importance'>):
 
 /**
  * Compute the opacity of one node.
- * @param node - the node whose decay and importance set the opacity.
+ * @param node - the node whose decay, importance and role set the opacity.
  * @returns the node opacity between 0 and 1.
  */
 export function alphaFor(node: NebulaNode): number {
-  return Math.max(0.16, 0.34 + decayFactor(node) * 0.66)
+  const base = Math.max(0.16, 0.34 + decayFactor(node) * 0.66)
+  if (node.kind !== 'knowledge') return base
+  return Math.max(0.14, Math.min(1, base * STAR_ROLE_OPACITY[node.starRole ?? 'planet']))
 }
 
 /**
@@ -506,7 +525,8 @@ export function alphaFor(node: NebulaNode): number {
 export function nodeMatches(node: NebulaNode, query: string): boolean {
   const q = query.trim().toLocaleLowerCase()
   if (q === '') return true
-  return `${node.title} ${node.summary} ${node.category} ${node.status} ${node.cluster} ${node.tags.join(' ')}`.toLocaleLowerCase().includes(q)
+  const role = node.starRole === undefined ? '' : STAR_ROLE_LABELS[node.starRole]
+  return `${node.title} ${node.summary} ${node.category} ${node.categoryPath ?? ''} ${node.status} ${node.cluster} ${node.tags.join(' ')} ${role}`.toLocaleLowerCase().includes(q)
 }
 
 /**
@@ -527,7 +547,7 @@ export function relationSummary(links: readonly NebulaLink[], focusId: string): 
  */
 export function precheckTask(node: NebulaNode, graph: MemoryNebula): Array<{ level: 'block' | 'warn' | 'info'; text: string }> {
   const checks: Array<{ level: 'block' | 'warn' | 'info'; text: string }> = []
-  if (node.kind !== 'task') return [{ level: 'info', text: '记忆节点无需执行预检。' }]
+  if (node.kind !== 'task') return [{ level: 'info', text: '非任务节点无需执行预检。' }]
   const byId = new Map(graph.nodes.map(item => [item.id, item]))
   for (const link of graph.links) {
     if (link.kind !== 'blocks' || link.target !== node.id) continue

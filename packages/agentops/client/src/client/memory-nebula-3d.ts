@@ -1,10 +1,9 @@
 /**
- * Force-directed 3D layout and ambient dust for the memory nebula.
+ * Flat force-directed layout and ambient dust for the memory nebula.
  *
- * Structural edges pull domains, subdomains and documents together while
- * cross-domain tag nodes bridge otherwise separate constellations. Domain
- * nodes are anchored on a deterministic sphere so refreshes keep the same
- * overall shape without freezing the graph into a decorative scatter.
+ * Knowledge points stay on the galactic plane. Shared tags pull them toward
+ * small star domains, explicit content references connect them into star
+ * chains, and hidden tag anchors keep refreshes on the same overall shape.
  *
  * @module @agentops/dsh-client/memory-nebula-3d
  */
@@ -17,7 +16,6 @@ import {
   forceSimulation,
   forceX,
   forceY,
-  forceZ,
   type SimulationLinkDatum,
   type SimulationNodeDatum,
 } from 'd3-force-3d'
@@ -26,7 +24,6 @@ import { nodeRadius, type MemoryNebula, type NebulaNode } from './memory-nebula-
 
 /** Radius of the ambient dust disc, in world units. */
 export const DISC_RADIUS = 900
-const DOMAIN_RADIUS = 330
 
 function rand(seed: number, salt: number): number {
   const value = Math.sin(seed * 12.9898 + salt * 78.233) * 43758.5453
@@ -77,34 +74,25 @@ export function galaxyDust(count: number, seedOffset = 0): GalaxyDust {
   return { positions, colors }
 }
 
-type LayoutNode = NebulaNode & SimulationNodeDatum
+interface SimNode extends SimulationNodeDatum {
+  readonly id: string
+  readonly node: NebulaNode | null
+  readonly tagCount: number
+  readonly anchorX: number
+  readonly anchorY: number
+  readonly isolated: boolean
+}
 
-interface LayoutLink extends SimulationLinkDatum<LayoutNode> {
+interface SimLink extends SimulationLinkDatum<SimNode> {
   readonly id: string
   readonly kind: string
+  readonly distance: number
+  readonly strength: number
 }
 
-interface Point3 {
-  readonly x: number
-  readonly y: number
-  readonly z: number
-}
-
-function linkDistance(link: LayoutLink): number {
-  if (link.kind === 'contains') return 72
-  if (link.kind === 'tagged') return 88
-  if (link.kind === 'blocks') return 48
-  if (link.kind === 'originated_from') return 86
-  return 68
-}
-
-function linkStrength(link: LayoutLink): number {
-  if (link.kind === 'contains') return 0.72
-  if (link.kind === 'tagged') return 0.18
-  if (link.kind === 'blocks') return 0.85
-  if (link.kind === 'originated_from') return 0.18
-  return 0.25
-}
+const TAG_FIELD_RADIUS = 340
+const TAG_LINK_DISTANCE = 88
+const REFERENCE_LINK_DISTANCE = 112
 
 function seededRandom(seed: number): () => number {
   let state = seed >>> 0
@@ -114,109 +102,174 @@ function seededRandom(seed: number): () => number {
   }
 }
 
-function domainAnchors(nodes: readonly LayoutNode[]): Map<string, Point3> {
-  const domains = nodes.filter(node => node.kind === 'domain').sort((left, right) => left.id.localeCompare(right.id))
-  const anchors = new Map<string, Point3>()
-  const golden = Math.PI * (3 - Math.sqrt(5))
-  domains.forEach((node, index) => {
-    const y = domains.length === 1 ? 0 : 1 - (2 * (index + 0.5)) / domains.length
-    const ring = Math.sqrt(Math.max(0, 1 - y * y))
-    const theta = index * golden + 0.35
-    const point = {
-      x: Math.cos(theta) * ring * DOMAIN_RADIUS,
-      y: y * DOMAIN_RADIUS * 0.68,
-      z: Math.sin(theta) * ring * DOMAIN_RADIUS,
-    }
-    anchors.set(node.domainId ?? node.sourceRef ?? node.id, point)
-  })
-  return anchors
+function normalizedTag(tag: string): string {
+  return tag.trim().toLocaleLowerCase()
 }
 
-function initialPosition(node: LayoutNode, anchor: Point3 | undefined): Point3 {
-  if (node.kind === 'domain' && anchor !== undefined) return anchor
-  const seed = hash(node.id)
-  const base = anchor ?? { x: 0, y: 0, z: 0 }
-  const spread = node.kind === 'subdomain' ? 120 : node.kind === 'knowledge' ? 150 : node.kind === 'tag' ? 220 : 90
-  const angle = (seed % 360) / 180 * Math.PI
-  const vertical = ((Math.floor(seed / 13) % 200) - 100) / 100
-  const ring = Math.sqrt((seed % 97) / 97) * spread
-  return {
-    x: base.x + Math.cos(angle) * ring,
-    y: base.y + vertical * spread * 0.62,
-    z: base.z + Math.sin(angle) * ring,
-  }
+function linkDistance(kind: string): number {
+  if (kind === 'references') return REFERENCE_LINK_DISTANCE
+  if (kind === 'blocks') return 48
+  if (kind === 'originated_from') return 86
+  if (kind === 'parent') return 72
+  if (kind === 'related') return 68
+  return 68
+}
+
+function linkStrength(kind: string): number {
+  if (kind === 'references') return 0.52
+  if (kind === 'blocks') return 0.85
+  if (kind === 'originated_from') return 0.2
+  if (kind === 'parent') return 0.25
+  if (kind === 'related') return 0.25
+  return 0.25
 }
 
 /**
- * Run a deterministic 3D force simulation and return stable world positions.
- * @param graph - domain, subdomain, tag, task, memory and document nodes.
- * @returns a graph with force-laid-out positions.
+ * Lay out one flat nebula: knowledge points stay on the galactic plane, shared
+ * tags pull them into small star domains, and explicit content references
+ * connect them into star chains. Task and memory nodes stay on the same plane.
+ * @param graph - task, memory and knowledge nodes with their links.
+ * @returns the graph with flat world positions.
  */
 export function layoutNebula(graph: MemoryNebula): MemoryNebula {
   if (graph.nodes.length === 0) return graph
-  const nodes: LayoutNode[] = graph.nodes.map((node, index) => ({
-    ...node,
-    index,
-    vx: 0,
-    vy: 0,
-    vz: 0,
-  }))
-  const links: LayoutLink[] = graph.links.map(link => ({
-    id: link.id,
-    kind: link.kind,
-    source: link.source,
-    target: link.target,
-  }))
-  const anchors = domainAnchors(nodes)
-  const anchorFor = (node: LayoutNode): Point3 | undefined => node.domainId === undefined ? undefined : anchors.get(node.domainId)
-  const positioned = new Map<string, Point3>()
-  for (const node of nodes) {
-    const anchor = anchorFor(node)
-    const point = initialPosition(node, anchor)
-    node.x = point.x
-    node.y = point.y
-    node.z = point.z
-    positioned.set(node.id, point)
-    if (node.kind === 'domain') {
-      node.fx = point.x
-      node.fy = point.y
-      node.fz = point.z
+  const knowledge = graph.nodes.filter(node => node.kind === 'knowledge')
+  const tags = new Map<string, { label: string; count: number }>()
+  for (const node of knowledge) {
+    for (const rawTag of node.tags) {
+      const label = rawTag.trim()
+      if (label === '') continue
+      const key = normalizedTag(label)
+      const entry = tags.get(key) ?? { label, count: 0 }
+      entry.count += 1
+      tags.set(key, entry)
+    }
+  }
+  const clusterTags = [...tags.entries()]
+    .filter(([, entry]) => entry.count >= 2)
+    .sort(([leftKey, left], [rightKey, right]) => right.count - left.count || leftKey.localeCompare(rightKey))
+    .slice(0, 40)
+  const golden = Math.PI * (3 - Math.sqrt(5))
+  const tagAnchors = new Map<string, { x: number; y: number; count: number }>()
+  clusterTags.forEach(([key, entry], index) => {
+    const angle = index * golden + 0.25
+    const radius = clusterTags.length === 1
+      ? 0
+      : TAG_FIELD_RADIUS * Math.sqrt((index + 0.5) / clusterTags.length)
+    tagAnchors.set(key, { x: Math.cos(angle) * radius, y: Math.sin(angle) * radius, count: entry.count })
+  })
+
+  const simNodes: SimNode[] = []
+  for (const [key, anchor] of tagAnchors) {
+    simNodes.push({
+      id: `__tag__:${key}`,
+      node: null,
+      tagCount: anchor.count,
+      anchorX: anchor.x,
+      anchorY: anchor.y,
+      isolated: false,
+      x: anchor.x,
+      y: anchor.y,
+      fx: anchor.x,
+      fy: anchor.y,
+    })
+  }
+
+  const realNodes = new Map<string, SimNode>()
+  for (const node of graph.nodes) {
+    const seed = hash(node.id)
+    const angle = (seed % 360) / 180 * Math.PI
+    const isolated = node.kind === 'knowledge' && (node.degree ?? 0) === 0
+    const anchorRadius = isolated ? 400 + (seed % 60) : node.kind === 'knowledge' ? 240 + (seed % 120) : 80 + (seed % 160)
+    let anchorX = Math.cos(angle) * anchorRadius
+    let anchorY = Math.sin(angle) * anchorRadius
+    if (node.kind === 'knowledge') {
+      const attached = node.tags
+        .map(tag => tagAnchors.get(normalizedTag(tag)))
+        .filter((value): value is { x: number; y: number; count: number } => value !== undefined)
+      if (attached.length > 0) {
+        anchorX = attached.reduce((sum, value) => sum + value.x, 0) / attached.length
+        anchorY = attached.reduce((sum, value) => sum + value.y, 0) / attached.length
+      }
+    }
+    const jitterAngle = (seed % 997) / 997 * Math.PI * 2
+    const jitter = isolated ? 20 : 32
+    const simNode: SimNode = {
+      id: node.id,
+      node,
+      tagCount: 0,
+      anchorX,
+      anchorY,
+      isolated,
+      x: anchorX + Math.cos(jitterAngle) * jitter,
+      y: anchorY + Math.sin(jitterAngle) * jitter,
+    }
+    simNodes.push(simNode)
+    realNodes.set(node.id, simNode)
+  }
+
+  const simLinks: SimLink[] = []
+  for (const link of graph.links) {
+    if (!realNodes.has(link.source) || !realNodes.has(link.target)) continue
+    simLinks.push({
+      id: link.id,
+      kind: link.kind,
+      source: link.source,
+      target: link.target,
+      distance: linkDistance(link.kind),
+      strength: linkStrength(link.kind),
+    })
+  }
+  for (const node of knowledge) {
+    for (const rawTag of node.tags) {
+      const key = normalizedTag(rawTag)
+      const tagNode = tagAnchors.get(key)
+      if (tagNode === undefined) continue
+      simLinks.push({
+        id: `tag-link:${node.id}:${key}`,
+        kind: 'tag',
+        source: node.id,
+        target: `__tag__:${key}`,
+        distance: TAG_LINK_DISTANCE + Math.sqrt(tagNode.count) * 11,
+        strength: 0.18,
+      })
     }
   }
 
-  const fallback = (node: LayoutNode): Point3 => anchorFor(node) ?? positioned.get(node.id) ?? { x: 0, y: 0, z: 0 }
-  const simulation = forceSimulation(nodes, 3)
+  const simulation = forceSimulation<SimNode>(simNodes, 2)
     .randomSource(seededRandom(hash(graph.nodes.map(node => node.id).join('|'))))
-    .force('link', forceLink<LayoutNode, LayoutLink>(links)
+    .force('link', forceLink<SimNode, SimLink>(simLinks)
       .id(node => node.id)
-      .distance(linkDistance)
-      .strength(linkStrength))
-    .force('charge', forceManyBody<LayoutNode>()
-      .strength(node => node.kind === 'domain' ? -760 : node.kind === 'subdomain' ? -260 : node.kind === 'tag' ? -92 : -82)
-      .distanceMax(1500))
-    .force('collide', forceCollide<LayoutNode>()
-      .radius(node => nodeRadius(node) * 1.7)
-      .strength(0.9))
-    .force('x', forceX<LayoutNode>(node => fallback(node).x)
-      .strength(node => node.kind === 'domain' ? 1 : node.kind === 'subdomain' ? 0.2 : node.kind === 'knowledge' ? 0.09 : 0.04))
-    .force('y', forceY<LayoutNode>(node => fallback(node).y)
-      .strength(node => node.kind === 'domain' ? 1 : node.kind === 'subdomain' ? 0.18 : node.kind === 'knowledge' ? 0.08 : 0.035))
-    .force('z', forceZ<LayoutNode>(node => fallback(node).z)
-      .strength(node => node.kind === 'domain' ? 1 : node.kind === 'subdomain' ? 0.2 : node.kind === 'knowledge' ? 0.09 : 0.04))
-    .force('center', forceCenter<LayoutNode>(0, 0, 0))
+      .distance(link => link.distance)
+      .strength(link => link.strength))
+    .force('charge', forceManyBody<SimNode>()
+      .strength(node => node.node === null
+        ? -120 - Math.min(180, node.tagCount * 10)
+        : node.node.kind === 'knowledge' ? -110 : -82)
+      .distanceMax(1600))
+    .force('collide', forceCollide<SimNode>()
+      .radius(node => node.node === null
+        ? 18 + Math.min(42, node.tagCount * 2)
+        : nodeRadius(node.node) * 1.4)
+      .strength(0.85))
+    .force('x', forceX<SimNode>(node => node.anchorX)
+      .strength(node => node.node === null ? 0 : node.isolated ? 0.09 : 0.03))
+    .force('y', forceY<SimNode>(node => node.anchorY)
+      .strength(node => node.node === null ? 0 : node.isolated ? 0.09 : 0.03))
+    .force('center', forceCenter<SimNode>(0, 0))
   simulation.stop()
-  simulation.tick(220)
+  simulation.tick(280)
 
-  const byId = new Map(nodes.map(node => [node.id, node]))
   return {
     ...graph,
     nodes: graph.nodes.map((node) => {
-      const laidOut = byId.get(node.id)
-      return laidOut === undefined ? node : {
+      const laidOut = realNodes.get(node.id)
+      if (laidOut === undefined) return node
+      return {
         ...node,
-        x: laidOut.x,
-        y: laidOut.y,
-        z: laidOut.z,
+        x: laidOut.x ?? 0,
+        y: 0,
+        z: laidOut.y ?? 0,
       }
     }),
   }
