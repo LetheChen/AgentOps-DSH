@@ -22,10 +22,21 @@ description: 使用 AgentOps artifact_build 与 deployment_* 能力完成受控�
 1. 开始前用 `knowledge_search` 检索空间 `ops`（`运维管理`）下的 `项目部署档案` 和当前项目名，读取固定信息与最近一次健康发布，不猜目标目录、容器名或脚本路径。
 2. 构建成功后，在结果中记录 `release_id`、`imageName`、artifact 文件及 SHA-256、`builtAt`。构建不改变生产当前发布。
 3. 部署成功后，在结果中记录 `release_id`、`image_id`、`backup_tag`、`backup_image_id`、部署时间和健康检查结果；失败或 `unknown_hold` 不覆盖最后一次健康发布，只记录失败阶段、错误码和待处理动作。
-4. 有写权限的 Agent 按《项目部署档案维护规范》更新 `packages/agentops/knowledge-base/运维管理/项目部署档案/<项目>.md` 的「当前发布」与「变更记录」，并同步知识库。没有写权限时，在最终回复中输出「知识库更新记录」，交给 Manager 或人工落盘。
+4. `build_operator` / `deploy_operator` 不持有知识库写权限，不得直接改文件。构建或部署结束后，按下方“知识库更新记录”把事实转达给派发它的 Manager，由 Manager 写入 `packages/agentops/knowledge-base/运维管理/项目部署档案/<项目>.md` 的「当前发布」与「变更记录」并执行知识库同步；Manager 不在时原样交给人工落盘。
 5. 档案目录属于真实生产知识，已在主仓库 `.gitignore` 中排除，只在本地工作副本和私有知识库仓库 `AgentOps-Knowledge-Base` 维护；不得把内网地址、发布号、镜像摘要写入主仓库文档。
 6. 发现档案与现场不一致时按以下顺序核对：`deployment_status` / `deployment.db` → release manifest 与 `.sha256` → 服务器 `/opt/<项目>/releases/<release-id>.env` 与 `docker inspect <container>` → 运行日志与健康检查。无法确认时标记「待核对」，不得编造版本。
 7. 已知环境可能发生手动构建或手动发布；页面一键部署不经过 Agent 轮次。后续 Agent 发现手动构建/发布导致的不一致时，先按上述权威顺序查证，再更新档案并注明「手动构建/对账更新」。
+
+### 知识库更新记录（交给 Manager）
+
+构建、部署、人工对账或失败结束后，最终回复必须附带一个 `知识库更新记录` 区块，并明确由 Manager 落盘。记录只含事实字段，不含密码、token 或 env 正文：
+
+- 公共字段：`kind`（`build` / `deploy` / `reconcile` / `failure`）、`project`、`instance_id`、`release_id`、`at`
+- 构建：`image_name`、manifest 路径与摘要、`artifact_files`（path/bytes/sha256）、`built_at`
+- 部署：`image_id`、`backup_tag`、`backup_image_id`、`deployed_at`、`health`
+- 失败或 `unknown_hold`：失败阶段、错误码、待处理动作；不写成当前健康发布
+
+Manager 收到该区块后按《项目部署档案维护规范》更新对应项目档案并执行知识库同步；无法完成同步时，必须把记录原样转交用户并说明待执行的同步步骤。
 
 ## 构建阶段
 

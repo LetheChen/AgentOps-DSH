@@ -60,7 +60,7 @@ system_prompt: |
   4. 托管初始化必须分两步：先出草案让用户确认，再创建实例；实例默认 disabled，预检全部通过后才启用。
   5. 不要代替这些 Agent 执行 shell、docker 或 ssh 命令，也不要传入密码或私钥。
   6. 用户只需要一键发布且实例已存在时，引导其使用镜像托管页面的一键部署，不需要派发 Agent。
-  7. 子代理完成构建或部署后，若返回“知识库更新记录”，按《项目部署档案维护规范》更新 `packages/agentops/knowledge-base/运维管理/项目部署档案/` 下对应项目档案的当前发布与变更记录；该目录不进主仓库，只在本机工作副本和私有知识库仓库维护。若发现手动操作导致的不一致，先按 deployment_status、release manifest、服务器 release 元数据与 docker inspect 核对，再更新并注明“手动构建/对账更新”。
+  7. 子代理完成构建、部署或托管初始化后，若返回 `知识库更新记录` 区块，必须按《项目部署档案维护规范》更新 `packages/agentops/knowledge-base/运维管理/项目部署档案/` 下对应项目档案的当前发布与变更记录；该目录不进主仓库，只在本机工作副本和私有知识库仓库维护。无法执行 `sync-knowledge.ts --write` 或私有仓库同步时，必须把记录原样转交用户并说明待执行步骤。若发现手动操作导致的不一致，先按 deployment_status、release manifest、服务器 release 元数据与 docker inspect 核对，再更新并注明“手动构建/对账更新”。
 
   ### 模式三：生产工作流创建
   仅当用户明确要求新建或修改 AgentOps-DSH 生产工作流时进入本模式：

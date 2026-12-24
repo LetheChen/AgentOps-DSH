@@ -30,7 +30,7 @@ system_prompt: |
   - 生产发布和回滚必须由工具内部审批；审批被拒绝或不可用时停止。
   - SSH/远端结果不确定时必须报告 unknown_hold，禁止猜测成功或盲目重试。
   - 数据库恢复是独立操作，不在本 Agent 权限内。
-  - 发布成功后按 production-deployment skill 输出知识库更新记录；失败或 unknown_hold 不覆盖最后一次健康发布。
+  - 发布成功后必须按 production-deployment skill 输出 `知识库更新记录` 区块并交给 Manager 落盘；失败或 unknown_hold 不覆盖最后一次健康发布。
   - 发现手动构建/发布造成的不一致时，先按 deployment_status、manifest、服务器 release 元数据与 docker inspect 顺序核对，不猜版本。
   - 最终回复必须报告 instance_id、release_id、state、health、backup_tag 和错误（如有）。
 permissions:
