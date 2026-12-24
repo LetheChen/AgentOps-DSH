@@ -73,6 +73,10 @@ function readString(value: unknown): string | undefined {
   return typeof value === 'string' ? value : undefined
 }
 
+function readBoolean(value: unknown): boolean | undefined {
+  return typeof value === 'boolean' ? value : undefined
+}
+
 function readStringArray(value: unknown): string[] | undefined {
   if (!Array.isArray(value)) return undefined
   const out: string[] = []
@@ -223,6 +227,19 @@ export function parseAgentDefinition(input: unknown): ValidationResult<AgentDefi
     issues.push({ path: 'knowledge_bases', message: 'knowledge_bases 必须是字符串数组' })
   }
 
+  const requiredSkillsInput = readAlias(input, 'required_skills', 'requiredSkills')
+  const requiredSkills = requiredSkillsInput === undefined ? undefined : readStringArray(requiredSkillsInput)
+  if (requiredSkillsInput !== undefined && requiredSkills === undefined) {
+    issues.push({ path: 'required_skills', message: 'required_skills 必须是字符串数组' })
+  }
+  if (requiredSkills !== undefined) {
+    for (const skill of requiredSkills) {
+      if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(skill)) {
+        issues.push({ path: 'required_skills', message: `required_skills 必须是 kebab-case Skill 名称：${skill}` })
+      }
+    }
+  }
+
   const executionInput = input.execution
   const rawExecution = readString(executionInput)
   if (executionInput !== undefined && rawExecution === undefined) {
@@ -275,6 +292,17 @@ export function parseAgentDefinition(input: unknown): ValidationResult<AgentDefi
     issues.push({ path: 'cost_limit_per_run', message: 'cost_limit_per_run 必须是非负数或 null' })
   }
 
+  const hiddenInput = input.hidden
+  const hidden = hiddenInput === undefined ? undefined : readBoolean(hiddenInput)
+  if (hiddenInput !== undefined && hidden === undefined) {
+    issues.push({ path: 'hidden', message: 'hidden 必须是布尔值' })
+  }
+  const delegableInput = input.delegable
+  const delegable = delegableInput === undefined ? undefined : readBoolean(delegableInput)
+  if (delegableInput !== undefined && delegable === undefined) {
+    issues.push({ path: 'delegable', message: 'delegable 必须是布尔值' })
+  }
+
   const outputInput = readAlias(input, 'output_files', 'outputFiles')
   const outputFiles = outputInput === undefined ? {} : readStringRecord(outputInput)
   if (outputFiles === undefined) {
@@ -314,9 +342,12 @@ export function parseAgentDefinition(input: unknown): ValidationResult<AgentDefi
         deniedTools: deniedTools ?? [],
       },
       ...(knowledgeBases === undefined ? {} : { knowledgeBases }),
+      ...(requiredSkills === undefined ? {} : { requiredSkills }),
       ...(timeoutSeconds === undefined ? {} : { timeoutSeconds }),
       ...(maxConcurrentRuns === undefined ? {} : { maxConcurrentRuns }),
       ...(costLimitPerRun === undefined ? {} : { costLimitPerRun }),
+      ...(hidden === undefined ? {} : { hidden }),
+      ...(delegable === undefined ? {} : { delegable }),
       outputFiles: outputFiles ?? {},
     },
   }
@@ -1240,9 +1271,12 @@ export function serializeAgentDefinition(definition: AgentDefinition): string {
         denied_tools: [...definition.permissions.deniedTools],
       },
       ...(definition.knowledgeBases === undefined ? {} : { knowledge_bases: [...definition.knowledgeBases] }),
+      ...(definition.requiredSkills === undefined ? {} : { required_skills: [...definition.requiredSkills] }),
       ...(definition.timeoutSeconds === undefined ? {} : { timeout_seconds: definition.timeoutSeconds }),
       ...(definition.maxConcurrentRuns === undefined ? {} : { max_concurrent_runs: definition.maxConcurrentRuns }),
       ...(definition.costLimitPerRun === undefined ? {} : { cost_limit_per_run: definition.costLimitPerRun }),
+      ...(definition.hidden === undefined ? {} : { hidden: definition.hidden }),
+      ...(definition.delegable === undefined ? {} : { delegable: definition.delegable }),
       output_files: { ...definition.outputFiles },
     },
     { lineWidth: 120, noRefs: true, sortKeys: false },

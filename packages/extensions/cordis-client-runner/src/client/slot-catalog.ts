@@ -2269,6 +2269,7 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
       '@agentops/dsh-client SkillsPanel',
       '@agentops/dsh-client SchedulesPanel',
       '@agentops/dsh-client RunLogPanel',
+      '@agentops/dsh-client EvaluationPanel',
       '@agentops/dsh-client RunHistoryPanel',
       '@agentops/dsh-client SecurityUsersPanel',
       '@agentops/dsh-client SecurityRolesPanel',

@@ -154,6 +154,7 @@ export const SERVICE_PAGE: Record<string, string> = {
   channelSessions: 'agentops.md',
   deployment: 'agentops.md',
   logCollection: 'agentops.md',
+  knowledgeRevisionWriter: 'agentops.md',
   workspaceController: 'workspace.md',
   workspaceFiles: 'workspace.md',
   workspaceChanges: 'deliverables.md',
@@ -935,6 +936,8 @@ export const FOUNDATION_TYPE_NAMES: ReadonlySet<string> = new Set([
 
 /** Project types deliberately documented outside the subsystems catalog. */
 export const TYPE_LINK_EXEMPTIONS: Readonly<Record<string, string>> = {
+  AppendKnowledgeRevisionInput: 'packages/agentops/knowledge/README.md',
+  KnowledgeRevisionPublication: 'packages/agentops/knowledge/README.md',
   ActionCardDecision: 'packages/experimental/action-cards/README.md',
   ActionCardKind: 'packages/experimental/action-cards/README.md',
   ActionCardResult: 'packages/experimental/action-cards/README.md',

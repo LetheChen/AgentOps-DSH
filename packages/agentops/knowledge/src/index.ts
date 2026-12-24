@@ -15,7 +15,7 @@ export type { ChunkDraft, ChunkOptions } from './chunk.ts'
 export { searchChunks, tokenize } from './search.ts'
 export type { ImportAction, ImportCandidate, ImportOptions, ImportPlanEntry } from './import-plan.ts'
 export { planImport, summarizePlan } from './import-plan.ts'
-export { KnowledgeStore } from './store.ts'
+export { KnowledgeStore, KnowledgeVersionConflictError } from './store.ts'
 export type { AddDocumentInput, AddDocumentResult } from './store.ts'
 export { SqliteKnowledgeRepository } from './sqlite.ts'
 export { KnowledgeService } from './service.ts'
@@ -81,3 +81,11 @@ export type {
 } from './wiki.ts'
 export { WikiService, WikiServiceError } from './wiki-service.ts'
 export type { WikiSnapshot } from './wiki-service.ts'
+export {
+  createKnowledgeRevisionWriter,
+} from './revision.ts'
+export type {
+  AppendKnowledgeRevisionInput,
+  KnowledgeRevisionPublication,
+  KnowledgeRevisionWriter,
+} from './revision.ts'

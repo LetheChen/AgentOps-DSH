@@ -320,6 +320,9 @@ flowchart LR
   svc_deployment["ctx.deployment<br/>Deployment service"]
   pkg_log_collection["log-collection"]
   svc_logCollection["ctx.logCollection<br/>Log collection service"]
+  pkg_knowledge["knowledge"]
+  svc_knowledgeRevisionWriter["ctx.knowledgeRevisionWriter<br/>Knowledge revision writer"]
+  pkg_evaluation["evaluation"]
   pkg_action_cards --> svc_actionCards
   pkg_agent --> svc_agents
   pkg_agent_default_model --> svc_agentDefaultModel
@@ -398,6 +401,7 @@ flowchart LR
   pkg_inspector --> svc_inspector
   pkg_jobs --> svc_jobs
   pkg_jobs_local --> svc_jobs
+  pkg_knowledge --> svc_knowledgeRevisionWriter
   pkg_llm --> svc_llm
   pkg_llm_deepseek --> svc_llm
   pkg_llm_pi_ai --> svc_llm
@@ -537,6 +541,7 @@ flowchart LR
   svc_jobs --> pkg_tool_jobs
   svc_jobs --> pkg_tool_pwsh
   svc_jobs --> pkg_tool_terminal
+  svc_knowledgeRevisionWriter --> pkg_evaluation
   svc_llm --> pkg_agent_loop
   svc_llm --> pkg_compaction_basic
   svc_lsp --> pkg_tool_lsp
@@ -763,5 +768,6 @@ flowchart LR
 | `ctx.channelSessions` | `service` | `channel-gateway` | - | `channel-gateway` | - | 拥有入站机器人会话的热复用、冷恢复、新建、preset 挂载与释放；平台适配器通过它提交归一路由消息。 |
 | `ctx.deployment` | `service` | `deployment` | `deployment` | - | - | 针对已解析的 SSH capability 实例执行构建与部署流程，并记录每次发布。 |
 | `ctx.logCollection` | `service` | `log-collection` | `log-collection` | - | - | 拥有日志采集任务记录、它们的访问控制授权，以及拉取远端文件的执行记录。 |
+| `ctx.knowledgeRevisionWriter` | `service` | `knowledge` | `knowledge` | `evaluation` | - | 当期望版本仍然匹配时，把已评审的评估修订追加到已有知识文档，并把发布记录写入 Wiki 操作日志。 |
 
 维护模式：混合模式。服务从 Cordis 声明中发现；接口、实现和消费方角色在 `scripts/gen-doc-graphs.ts` 中分类，并设有完整性守卫。

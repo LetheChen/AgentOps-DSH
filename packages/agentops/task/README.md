@@ -39,12 +39,15 @@ Use it to drive task state; anything that needs task history reads the event tab
 | `src/store.ts` | Lifecycle, transitions, and event history |
 | `src/http.ts` | Task routes |
 | `src/tools.ts` | Model-facing task tools |
-| `src/contracts.ts` | Contract snapshot: 21 tables, 27 indexes, 49 triggers, 37 routes, P0/V1 edges |
-| `src/schema.ts` | Versioned DDL for those tables, indexes and triggers (`SCHEMA_VERSION = 1`) |
+| `src/contracts.ts` | Contract snapshot: 40 tables, 59 indexes, 148 triggers, 58 routes, P0/V1 edges |
+| `src/schema.ts` | Versioned DDL for those tables, indexes and triggers (`SCHEMA_VERSION = 4`) |
 | `src/migrate.ts` | Plan, staging rebuild, verification and file-group replacement for an existing store |
 | `src/service.ts` | `TaskService`: single-transaction lifecycle, version, claim, rollback, close gates, comments, criteria, reports, relations, run idempotency and inbox capture/triage |
 | `src/http.ts` | Transport-agnostic router over the service: all 37 migrated routes plus both canonical idea routes |
-| `src/reports.ts` | Markdown report documents: atomic write, SHA-256, artifact registration and export history |\n| `src/mount-rpc.ts` | Mounts the task surface on the authenticated `/api` RPC channel (owner-only) |`n| `src/tools-mount-v1.ts` | Preset entry that mounts the service-backed tools on a `SCHEMA_VERSION` database |`n| `src/tools-v1.ts` | Service-backed model tools: task list/get/create/advance/claim/comment/validate/report/rollback and idea capture/list/triage |
+| `src/reports.ts` | Markdown report documents: atomic write, SHA-256, artifact registration and export history |
+| `src/mount-rpc.ts` | Mounts the task surface on the authenticated `/api` RPC channel (owner-only) |
+| `src/tools-mount-v1.ts` | Preset entry that mounts the service-backed tools on a `SCHEMA_VERSION` database |
+| `src/tools-v1.ts` | Service-backed model tools: task list/get/create/advance/claim/comment/validate/report/rollback and idea capture/list/triage |
 | `src/lifecycle/p0.ts` | The five P0 statuses and nine P0 edges |
 | `contracts/task-contracts.v1.json` | Generated snapshot checked in for review and drift detection |
 
@@ -76,6 +79,7 @@ None; this package neither constructs nor sends model requests.
 - **The router is mounted over RPC, not Fetch** — `connection.fetch` accepts exact paths and only `GET`/`HEAD`/`POST`, so `mount-rpc.ts` uses the shared `/api` channel with owner-only admission. The plugin does not mount it yet: the five legacy endpoints remain until the panel switches to the RPC transport.
 - **The `task_inbox` preset is generated but no profile mounts it yet** — it references `@agentops/dsh-task/tools-v1`; the other presets still use the legacy `@agentops/dsh-task/tools`, so the v1 tools are only reachable after a deployment wires the preset.
 - **Legacy import keeps pointers, not payloads** — a legacy run's `terminal_session_id` survives in `task_runs`, but report-level terminal pointers have no target column: they are returned in `MigrationResult.manifest.droppedTerminalReportPointers` instead of being dropped silently. Nothing writes that manifest to disk yet.
+- **Task-domain execution history is independent** — v4 immutable run attempts and the transactional outbox serve only task-center lifecycle, audit, and asynchronous orchestration. They are not an Agent business-evaluation source and are not consumed by the evaluation relay.
 
 <a id="dev-note"></a>
 ### Dev Note

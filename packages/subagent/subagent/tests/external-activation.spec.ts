@@ -371,6 +371,15 @@ it('refuses a reserved Session id for an external provider before dispatch', asy
   })).rejects.toMatchObject({ code: 'UNSUPPORTED_CAPABILITY' })
   expect(start).not.toHaveBeenCalled()
 })
+it('refuses persistence-required activation for a non-continuable external provider before dispatch', async () => {
+  const start = vi.fn()
+  const fixture = await setup(start)
+  await expect(fixture.ctx.subagents.startActivation({
+    provider: 'external', label: 'External', delivery: 'caller', persistence: 'required',
+    signal: fixture.controller.signal, request: { parent: fixture.parent, prompt: [] },
+  })).rejects.toMatchObject({ code: 'UNSUPPORTED_CAPABILITY' })
+  expect(start).not.toHaveBeenCalled()
+})
 
 it.each(['completed', 'aborted'] as const)('reports external %s without offering another turn', async (stopReason) => {
   const backend = execution()

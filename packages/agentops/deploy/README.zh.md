@@ -50,12 +50,17 @@ Web 入口为 `http://<host>:3080`。
 | `/data/dsh/agentops/mappings` | 工具与知识库迁移映射，从镜像 seed |
 | `/data/dsh/agentops/domains` | Agent 身份页读取的业务域默认值 |
 | `/data/dsh/agentops/actors` | 协作页 Actor 汇总读取的 Actor Profile |
+| `/data/dsh/logs/agentops-dsh.log` | 稳定的应用日志文件，随 `DSH_HOME` 持久化 |
 | `/data/agentops-outputs` | Agent 产物，只读挂载供归档界面扫描 |
 | `/app/agentops/agents`、`/app/agentops/workflows`、`/app/agentops/mappings`、`/app/agentops/domains`、`/app/agentops/actors` | 镜像携带的默认迁移资产 |
 | `/etc/agentops/agentops.patch.yml` | 挂载的部署补丁：绝对路径根行加 preset 包名 |
 | `/app/packages/agentops/bundle/presets/agents.generated.patch.yml` | 作为第二层补丁应用的生成式 Agent preset |
 
 根行指向镜像内的 `/app/packages/agentops/*/lib/index.js`。preset 行位于 Agent 作用域，必须按包名解析，因此 `bootstrap.mjs` 会把包软链到 `$DSH_HOME/profiles/<profile>/node_modules/@agentops/*`。根补丁还挂载 `@agentops/dsh-channel-gateway`；启用了飞书或企业微信入站机器人时，需要通过部署的公网反向代理暴露 `/agentops/channels`。每次启动都会把镜像资产 seed 到 `$DSH_HOME/agentops`，不覆盖已有文件，然后把两层补丁都传给 `dsh web`。
+
+DSH 拒绝通配监听地址。`bootstrap.mjs` 选择容器的首个非回环 IPv4 地址传给 `--host`；Compose 使用同一地址执行健康检查。远程浏览器还必须把每个公开访问 authority 写入 `AGENTOPS_TRUSTED_HOSTS`（逗号分隔），否则 DSH 会拒绝不可信 Host 的 WebSocket 升级。
+
+当 Web 进程无法就地构建镜像时，构建面板改为打印一条宿主机命令。`AGENTOPS_BUILD_RUN_COMMAND` 保存该命令模板（`{jobId}` 会被替换）；`packages/agentops/deploy/run-host-build.ps1` 消费共享队列目录中的任务一次后退出。Compose 不设置该变量的默认值，宿主机命令须通过环境变量或 compose 文件旁的 `.env` 提供。
 
 </details>
 

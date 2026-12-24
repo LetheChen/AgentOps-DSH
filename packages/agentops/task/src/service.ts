@@ -675,6 +675,39 @@ export interface RunRecord {
   readonly linkedAt: string
 }
 
+/** One immutable task execution attempt. */
+export interface TaskAttemptRecord {
+  readonly attemptId: string
+  readonly taskId: string
+  readonly taskRunLinkId: string
+  readonly rootAttemptId: string
+  readonly parentAttemptId: string | null
+  readonly subjectRole: 'business_root' | 'nested_task'
+  readonly attemptNo: number
+  readonly definitionDigest: string | null
+  readonly inputDigest: string
+  readonly sessionId: string | null
+  readonly agentId: string | null
+  readonly status: 'running' | 'completed' | 'failed' | 'cancelled' | 'unknown' | 'history_degraded'
+  readonly startedAt: string
+  readonly finishedAt: string | null
+  readonly error: string | null
+  readonly evidenceDigest: string | null
+  readonly createdAt: string
+}
+
+/** One task-domain lifecycle event waiting for a task-domain delivery consumer. */
+export interface TaskOutboxRecord {
+  readonly eventId: string
+  readonly attemptId: string
+  readonly eventType: string
+  readonly payload: string
+  readonly status: 'pending' | 'delivered' | 'dead'
+  readonly availableAt: string
+  readonly attempts: number
+  readonly createdAt: string
+}
+
 /** One active or historical execution lease. */
 export interface LeaseRecord {
   readonly leaseId: string
@@ -991,6 +1024,37 @@ interface RunRow extends Record<string, SQLOutputValue> {
   linked_at: string
 }
 
+interface TaskAttemptRow extends Record<string, SQLOutputValue> {
+  attempt_id: string
+  task_id: string
+  task_run_link_id: string
+  root_attempt_id: string
+  parent_attempt_id: string | null
+  subject_role: 'business_root' | 'nested_task'
+  attempt_no: number
+  definition_digest: string | null
+  input_digest: string
+  session_id: string | null
+  agent_id: string | null
+  status: TaskAttemptRecord['status']
+  started_at: string
+  finished_at: string | null
+  error: string | null
+  evidence_digest: string | null
+  created_at: string
+}
+
+interface TaskOutboxRow extends Record<string, SQLOutputValue> {
+  event_id: string
+  attempt_id: string
+  event_type: string
+  payload: string
+  status: TaskOutboxRecord['status']
+  available_at: string
+  attempts: number
+  created_at: string
+}
+
 /**
  * Map a run row to the public record.
  * @param row - raw row.
@@ -1026,6 +1090,45 @@ function toRun(row: RunRow): RunRecord {
     idempotencyKey: row.idempotency_key,
     linkedAt: row.linked_at,
   }
+}
+
+function toTaskAttempt(row: TaskAttemptRow): TaskAttemptRecord {
+  return {
+    attemptId: row.attempt_id,
+    taskId: row.task_id,
+    taskRunLinkId: row.task_run_link_id,
+    rootAttemptId: row.root_attempt_id,
+    parentAttemptId: row.parent_attempt_id,
+    subjectRole: row.subject_role,
+    attemptNo: row.attempt_no,
+    definitionDigest: row.definition_digest,
+    inputDigest: row.input_digest,
+    sessionId: row.session_id,
+    agentId: row.agent_id,
+    status: row.status,
+    startedAt: row.started_at,
+    finishedAt: row.finished_at,
+    error: row.error,
+    evidenceDigest: row.evidence_digest,
+    createdAt: row.created_at,
+  }
+}
+
+function toTaskOutbox(row: TaskOutboxRow): TaskOutboxRecord {
+  return {
+    eventId: row.event_id,
+    attemptId: row.attempt_id,
+    eventType: row.event_type,
+    payload: row.payload,
+    status: row.status,
+    availableAt: row.available_at,
+    attempts: row.attempts,
+    createdAt: row.created_at,
+  }
+}
+
+function attemptStatus(status: 'succeeded' | 'failed' | 'canceled' | 'unknown'): TaskAttemptRecord['status'] {
+  return status === 'succeeded' ? 'completed' : status === 'canceled' ? 'cancelled' : status
 }
 
 function parseJson(value: string): unknown {
@@ -2910,7 +3013,9 @@ export class TaskService {
         )
         .get(input.taskId) as { link_id: string } | undefined
       if (activeRun !== undefined) {
+        const settledAt = this.#now()
         this.#db.prepare("UPDATE task_runs SET status = 'succeeded' WHERE link_id = ?").run(activeRun.link_id)
+        this.#settleAttempt(activeRun.link_id, 'completed', settledAt)
       }
       submittedStatus = task.status
       this.#touch(input.taskId, 'report_submitted', input.actor, { reportId })
@@ -3052,6 +3157,7 @@ export class TaskService {
         throw new TaskServiceError('active_run_conflict', 'task already has an active run', { taskId: input.taskId }, 409)
       }
       const linkId = `run_${this.#newId()}`
+      const now = this.#now()
       this.#db
         .prepare(
           `INSERT INTO task_runs(link_id, task_id, run_id, session_id, role, status, idempotency_key, linked_at)
@@ -3064,8 +3170,37 @@ export class TaskService {
           input.sessionId ?? null,
           input.role ?? 'main_execution',
           input.idempotencyKey ?? null,
-          this.#now(),
+          now,
         )
+      const previous = this.#db.prepare(`
+        SELECT attempt_id, root_attempt_id, attempt_no
+        FROM task_attempts WHERE task_id = ? ORDER BY attempt_no DESC LIMIT 1
+      `).get(input.taskId) as Pick<TaskAttemptRow, 'attempt_id' | 'root_attempt_id' | 'attempt_no'> | undefined
+      const attemptId = `attempt_${this.#newId()}`
+      const attemptNo = (previous?.attempt_no ?? 0) + 1
+      const inputDigest = createHash('sha256').update(JSON.stringify({
+        runId: input.runId ?? null,
+        sessionId: input.sessionId ?? null,
+        role: input.role ?? 'main_execution',
+        idempotencyKey: input.idempotencyKey ?? null,
+      })).digest('hex')
+      this.#db.prepare(`
+        INSERT INTO task_attempts(
+          attempt_id, task_id, task_run_link_id, root_attempt_id, parent_attempt_id,
+          subject_role, attempt_no, input_digest, session_id, status, started_at, created_at)
+        VALUES (?, ?, ?, ?, ?, 'business_root', ?, ?, ?, 'running', ?, ?)
+      `).run(
+        attemptId,
+        input.taskId,
+        linkId,
+        previous?.root_attempt_id ?? attemptId,
+        previous?.attempt_id ?? null,
+        attemptNo,
+        inputDigest,
+        input.sessionId ?? null,
+        now,
+        now,
+      )
       const run = this.#loadRun(linkId)
       const lease = this.#createLease(run, input.leaseTtlMs)
       this.#touch(input.taskId, 'run_started', input.actor, { linkId, leaseId: lease.leaseId, expiresAt: lease.expiresAt })
@@ -3191,6 +3326,7 @@ export class TaskService {
         throw new TaskServiceError('invalid_request', `run is already ${run.status}`, {}, 409)
       }
       this.#db.prepare('UPDATE task_runs SET status = ? WHERE link_id = ?').run(input.status, input.linkId)
+      this.#settleAttempt(input.linkId, attemptStatus(input.status), this.#now())
       this.#db
         .prepare("UPDATE task_leases SET status = 'released', released_at = ?, version = version + 1 WHERE link_id = ? AND status = 'active'")
         .run(this.#now(), input.linkId)
@@ -3207,6 +3343,68 @@ export class TaskService {
   listRuns(taskId: string): RunRecord[] {
     return (this.#db.prepare('SELECT * FROM task_runs WHERE task_id = ? ORDER BY linked_at DESC').all(taskId) as RunRow[])
       .map(toRun)
+  }
+
+  /**
+   * List immutable execution attempts for one task in attempt order.
+   * @param taskId - owning task identity.
+   * @returns the recorded attempts, ordered by attempt number.
+   */
+  listTaskAttempts(taskId: string): TaskAttemptRecord[] {
+    return (this.#db.prepare('SELECT * FROM task_attempts WHERE task_id = ? ORDER BY attempt_no').all(taskId) as TaskAttemptRow[])
+      .map(toTaskAttempt)
+  }
+
+  /**
+   * List source-owned task outbox rows in the selected state.
+   * @param status - outbox state to select.
+   * @param limit - maximum number of rows to return.
+   * @returns the matching outbox rows, oldest availability first.
+   */
+  listTaskOutbox(status: TaskOutboxRecord['status'] = 'pending', limit = 100): TaskOutboxRecord[] {
+    if (!Number.isSafeInteger(limit) || limit < 1 || limit > 200) throw new Error('task outbox limit must be 1..200')
+    return (this.#db.prepare('SELECT * FROM task_outbox WHERE status = ? ORDER BY available_at, created_at LIMIT ?')
+      .all(status, limit) as TaskOutboxRow[]).map(toTaskOutbox)
+  }
+
+  #settleAttempt(linkId: string, status: TaskAttemptRecord['status'], finishedAt: string): void {
+    const attempt = this.#db.prepare('SELECT * FROM task_attempts WHERE task_run_link_id = ?').get(linkId) as TaskAttemptRow | undefined
+    if (attempt === undefined || attempt.status !== 'running') return
+    const evidenceDigest = createHash('sha256').update(JSON.stringify({
+      attemptId: attempt.attempt_id,
+      linkId,
+      status,
+      finishedAt,
+      sessionId: attempt.session_id,
+      inputDigest: attempt.input_digest,
+    })).digest('hex')
+    this.#db.prepare(`
+      UPDATE task_attempts SET status = ?, finished_at = ?, evidence_digest = ?
+      WHERE attempt_id = ? AND status = 'running'
+    `).run(status, finishedAt, evidenceDigest, attempt.attempt_id)
+    const eventType = status === 'completed' || status === 'failed' || status === 'cancelled'
+      ? 'execution.settled'
+      : 'execution.degraded'
+    const eventId = `outbox_${createHash('sha256').update(`${attempt.attempt_id}:${eventType}`).digest('hex').slice(0, 24)}`
+    this.#db.prepare(`
+      INSERT INTO task_outbox(event_id, attempt_id, event_type, payload, available_at, created_at)
+      VALUES (?, ?, ?, ?, ?, ?)
+      ON CONFLICT(attempt_id, event_type) DO NOTHING
+    `).run(
+      eventId,
+      attempt.attempt_id,
+      eventType,
+      JSON.stringify({
+        attemptId: attempt.attempt_id,
+        taskId: attempt.task_id,
+        linkId,
+        status,
+        evidenceDigest,
+        finishedAt,
+      }),
+      finishedAt,
+      finishedAt,
+    )
   }
 
   #createLease(run: RunRecord, ttlMs?: number): LeaseRecord {

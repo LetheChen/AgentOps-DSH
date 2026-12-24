@@ -25,8 +25,8 @@ void test('部署：compose 与 Dockerfile 可解析且相互引用一致', () =
 
   for (const name of services) {
     const health = compose.services[name]!.healthcheck?.test ?? []
-    assert.equal(health[0], 'CMD')
-    assert.ok(health.some(part => part.endsWith('healthcheck.mjs')), `${name} 缺少健康检查脚本`)
+    assert.ok(health[0] === 'CMD' || health[0] === 'CMD-SHELL')
+    assert.ok(health.some(part => part.includes('healthcheck.mjs')), `${name} 缺少健康检查脚本`)
   }
 })
 
@@ -38,7 +38,7 @@ void test('部署：挂载补丁的 root 行都指向镜像内绝对路径', () 
   const rootRows = rows.filter(row => row.config?.plugins === undefined)
   const presetRows = rows.flatMap(row => row.config?.plugins ?? [])
 
-  assert.equal(rootRows.length, 14, `root 行应为 14 个，实际 ${rootRows.length}`)
+  assert.equal(rootRows.length, 15, `root 行应为 15 个，实际 ${rootRows.length}`)
   for (const row of rootRows) {
     assert.ok(row.name.startsWith('/app/packages/agentops/'), `${row.id} 不是镜像内绝对路径：${row.name}`)
   }
@@ -77,6 +77,9 @@ void test('部署：seed 导入全部迁移资产，默认不覆盖、--force �
     ...yamlAssets('domains').map(name => `domains/${name}`),
     ...readdirSync(join(assetRoot, 'actors'))
       .map(name => `actors/${name}/actor_visual_profile.json`),
+    ...readdirSync(join(assetRoot, 'evaluation'), { recursive: true, withFileTypes: true })
+      .filter(entry => entry.isFile())
+      .map(entry => `evaluation/${join(entry.parentPath, entry.name).slice(join(assetRoot, 'evaluation').length + 1).replaceAll('\\', '/')}`),
     ...skillFiles,
   ].sort()
   try {
@@ -107,15 +110,24 @@ void test('部署：seed 导入全部迁移资产，默认不覆盖、--force �
 
 void test('部署：镜像携带迁移资产，启动时 seed 并挂载生成式 Agent preset', () => {
   const dockerfile = readFileSync(join(deployDir, 'Dockerfile'), 'utf8')
-  assert.match(dockerfile, /COPY agentops\/agents \.\/agentops\/agents/)
-  assert.match(dockerfile, /COPY agentops\/workflows \.\/agentops\/workflows/)
-  assert.match(dockerfile, /COPY agentops\/mappings \.\/agentops\/mappings/)
-  assert.match(dockerfile, /COPY agentops\/domains \.\/agentops\/domains/)
-  assert.match(dockerfile, /COPY agentops\/actors \.\/agentops\/actors/)
+  if (!/^COPY \. \.$/m.test(dockerfile)) {
+    assert.match(dockerfile, /COPY agentops\/agents \.\/agentops\/agents/)
+    assert.match(dockerfile, /COPY agentops\/workflows \.\/agentops\/workflows/)
+    assert.match(dockerfile, /COPY agentops\/mappings \.\/agentops\/mappings/)
+    assert.match(dockerfile, /COPY agentops\/domains \.\/agentops\/domains/)
+    assert.match(dockerfile, /COPY agentops\/actors \.\/agentops\/actors/)
+    assert.match(dockerfile, /COPY agentops\/evaluation \.\/agentops\/evaluation/)
+  }
+  assert.match(dockerfile, /RUN pnpm build:native-system/)
+  assert.ok(dockerfile.indexOf('RUN pnpm build:native-system') < dockerfile.indexOf('RUN pnpm build:lib'))
   assert.match(dockerfile, /CMD \["node", "\/app\/packages\/agentops\/deploy\/bootstrap\.mjs"\]/)
 
   const bootstrap = readFileSync(join(deployDir, 'bootstrap.mjs'), 'utf8')
   assert.match(bootstrap, /seedAgentOps\(\{ dshHome \}\)/)
+  assert.match(bootstrap, /networkInterfaces\(\)/)
+  assert.match(bootstrap, /'--host', bindHost\(\)/)
+  assert.match(bootstrap, /AGENTOPS_TRUSTED_HOSTS/)
+  assert.match(bootstrap, /'--trusted-host'/)
   assert.match(bootstrap, /'--patch', '\/etc\/agentops\/agentops\.patch\.yml'/)
   assert.match(bootstrap, /'--patch', '\/app\/packages\/agentops\/browser\/cordis\.patch\.yml'/)
   assert.match(bootstrap, /'--patch', '\/app\/packages\/agentops\/bundle\/presets\/agents\.generated\.patch\.yml'/)

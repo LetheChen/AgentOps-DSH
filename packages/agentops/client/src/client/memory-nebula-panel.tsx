@@ -1,10 +1,10 @@
 /**
- * Memory nebula: a combined task + decision constellation.
+ * Memory nebula: a flat star field of tasks, decision memories and knowledge.
  *
- * The surface intentionally separates two kinds of truth: tasks are operational
- * work, decision memories are durable project knowledge. Both are rendered in a
- * deterministic star field with age decay, search, focus, detail and execution
- * precheck.
+ * Tasks are operational work, decision memories are durable project knowledge,
+ * and knowledge points aggregate by tags into star domains while content
+ * references connect them into star chains. Roles, search, focus, detail and
+ * execution precheck all read the same deterministic graph.
  *
  * @module @agentops/dsh-client/memory-nebula-panel
  */
@@ -19,6 +19,8 @@ import {
   MEMORY_CATEGORY_LABELS,
   MEMORY_KIND_LABELS,
   MEMORY_STATUS_LABELS,
+  STAR_ROLE_LABELS,
+  STAR_ROLES,
   buildMemoryNebula,
   modeVisible,
   nodeColor,
@@ -149,23 +151,21 @@ export function MemoryNebulaPanel(): ReactElement {
   const shown = detail ?? focus
   const stats = useMemo(() => {
     const memoryNodes = fullGraph.nodes.filter(node => node.kind === 'memory')
-    const categoryCounts = Object.fromEntries(
-      Object.keys(MEMORY_CATEGORY_LABELS).map(key => [
-        key,
-        memoryNodes.filter(node => node.category === key).length,
-      ]),
+    const knowledgeNodes = fullGraph.nodes.filter(node => node.kind === 'knowledge')
+    const roles = Object.fromEntries(
+      STAR_ROLES.map(role => [role, knowledgeNodes.filter(node => node.starRole === role).length]),
     )
     return {
       tasks: fullGraph.nodes.filter(node => node.kind === 'task').length,
       memories: memoryNodes.length,
-      knowledge: fullGraph.nodes.filter(node => node.kind === 'knowledge').length,
-      domains: fullGraph.nodes.filter(node => node.kind === 'domain').length,
-      subdomains: fullGraph.nodes.filter(node => node.kind === 'subdomain').length,
-      tags: fullGraph.nodes.filter(node => node.kind === 'tag').length,
+      knowledge: knowledgeNodes.length,
+      starLinks: fullGraph.links.filter(link => link.kind === 'references').length,
+      clusters: new Set(knowledgeNodes.map(node => node.cluster)).size,
+      tags: new Set(knowledgeNodes.flatMap(node => node.tags)).size,
       active: memoryNodes.filter(node => node.status === 'implemented').length,
       candidate: memoryNodes.filter(node => node.status === 'proposed').length,
       links: fullGraph.links.length,
-      categories: categoryCounts,
+      roles,
       recent: [...fullGraph.nodes].sort((left, right) => right.timestamp - left.timestamp).slice(0, 4),
     }
   }, [fullGraph])
@@ -217,15 +217,12 @@ export function MemoryNebulaPanel(): ReactElement {
               <button key={value} type="button" className={mode === value ? 'is-active' : ''} onClick={() => { setMode(value) }}>{label}</button>
             ))}
           </div>
-          <label className="mn-search"><Search size={14} /><input value={query} onChange={(event) => { setQuery(event.target.value) }} placeholder="搜索任务、决策、知识…" /></label>
+          <label className="mn-search"><Search size={14} /><input value={query} onChange={(event) => { setQuery(event.target.value) }} placeholder="搜索知识、标签、目录…" /></label>
           <select value={kind} onChange={(event) => { setKind(event.target.value as typeof kind) }} aria-label="节点类型">
             <option value="all">全部节点</option>
             <option value="task">任务</option>
             <option value="memory">记忆</option>
             <option value="knowledge">知识</option>
-            <option value="domain">知识域</option>
-            <option value="subdomain">细分领域</option>
-            <option value="tag">标签</option>
           </select>
           <label className="mn-age">时间 <input type="range" min={7} max={730} value={maxAgeDays} onChange={(event) => { setMaxAgeDays(Number(event.target.value)) }} /><b>{maxAgeDays}天</b></label>
           <label className="mn-check"><input type="checkbox" checked={stress} onChange={(event) => { setStress(event.target.checked) }} />压力模式</label>
@@ -239,21 +236,16 @@ export function MemoryNebulaPanel(): ReactElement {
           <div className="mn-hud mn-hud-left">
             <div className="mn-panel">
               <div className="mn-panel-head"><span><Telescope size={13} /> 数据构成</span><em>MIX</em></div>
+              <div className="mn-metric"><b>{stats.knowledge}</b><span>知识节点</span></div>
               <div className="mn-metric"><b>{stats.tasks}</b><span>任务节点</span></div>
               <div className="mn-metric"><b>{stats.memories}</b><span>记忆节点</span></div>
-              <div className="mn-metric"><b>{stats.knowledge}</b><span>知识节点</span></div>
-              <div className="mn-metric"><b>{stats.domains}</b><span>知识域</span></div>
-              <div className="mn-metric"><b>{stats.subdomains}</b><span>细分领域</span></div>
-              <div className="mn-metric"><b>{stats.tags}</b><span>标签节点</span></div>
+              <div className="mn-metric"><b>{stats.starLinks}</b><span>星链</span></div>
+              <div className="mn-metric"><b>{stats.clusters}</b><span>标签星域</span></div>
+              <div className="mn-metric"><b>{stats.tags}</b><span>标签</span></div>
               <div className="mn-metric"><b>{stats.links}</b><span>关系边</span></div>
-              <div className="mn-mix-bar">
-                {Object.entries(stats.categories).map(([category, count]) => (
-                  <i key={category} style={{ width: `${stats.memories === 0 ? 0 : (count / stats.memories) * 100}%`, background: nodeColor({ kind: 'memory', category }) }} />
-                ))}
-              </div>
               <div className="mn-category-list">
-                {Object.entries(MEMORY_CATEGORY_LABELS).map(([category, label]) => (
-                  <span key={category}><i style={{ background: nodeColor({ kind: 'memory', category }) }} />{label}<b>{stats.categories[category] ?? 0}</b></span>
+                {STAR_ROLES.map(role => (
+                  <span key={role}><i style={{ background: nodeColor({ kind: 'knowledge', starRole: role }) }} />{STAR_ROLE_LABELS[role]}<b>{stats.roles[role] ?? 0}</b></span>
                 ))}
               </div>
             </div>
@@ -294,9 +286,9 @@ export function MemoryNebulaPanel(): ReactElement {
             <div className="mn-panel">
               <div className="mn-panel-head"><span>关联内核</span><em>RETRIEVAL</em></div>
               <div className="mn-retrieval">
-                <div><b>{fullGraph.links.filter(link => link.kind === 'contains').length}</b><span>结构</span></div>
-                <div><b>{fullGraph.links.filter(link => link.kind === 'tagged').length}</b><span>标签</span></div>
-                <div><b>{fullGraph.links.filter(link => link.kind === 'related' || link.kind === 'originated_from').length}</b><span>关联</span></div>
+                <div><b>{stats.starLinks}</b><span>星链</span></div>
+                <div><b>{stats.tags}</b><span>标签</span></div>
+                <div><b>{fullGraph.links.filter(link => link.kind === 'originated_from').length}</b><span>来源</span></div>
               </div>
             </div>
           </div>
@@ -309,16 +301,24 @@ export function MemoryNebulaPanel(): ReactElement {
         {shown !== null ? (
           <article className="mn-memory-card">
             <header>
-              <div><span className="mn-card-kicker">{MEMORY_KIND_LABELS[shown.kind].toUpperCase()} · {shown.cluster}</span><h3>{shown.title}</h3></div>
+              <div><span className="mn-card-kicker">{MEMORY_KIND_LABELS[shown.kind].toUpperCase()}{shown.kind === 'knowledge' && shown.starRole !== undefined ? ` · ${STAR_ROLE_LABELS[shown.starRole]}` : ''} · {shown.cluster}</span><h3>{shown.title}</h3></div>
               <button type="button" onClick={() => { setFocusId(null); setDetailId(null); setPrecheck(null); setDecisionDetail(null) }} aria-label="关闭"><X size={16} /></button>
             </header>
             <div className="mn-card-meta">
               <span>{formatDate(shown.timestamp)}</span>
-              <span>{shown.kind === 'memory' ? MEMORY_CATEGORY_LABELS[shown.category] ?? shown.category : shown.kind === 'knowledge' ? shown.category : shown.kind === 'tag' ? shown.summary : shown.status}</span>
+              <span>{shown.kind === 'memory' ? MEMORY_CATEGORY_LABELS[shown.category] ?? shown.category : shown.kind === 'knowledge' ? shown.category : shown.status}</span>
+              {shown.kind === 'knowledge' && shown.categoryPath !== undefined && shown.categoryPath !== '' ? <span>目录 {shown.categoryPath}</span> : null}
               {shown.kind === 'memory' ? <span>{MEMORY_STATUS_LABELS[shown.status] ?? shown.status}</span> : <span>{shown.kind === 'knowledge' ? shown.status : shown.risk}</span>}
+              {shown.kind === 'knowledge' ? <span>星链 {shown.degree ?? 0}</span> : null}
+              {shown.kind === 'knowledge' && (shown.retrievalCount ?? 0) > 0 ? <span>检索 {shown.retrievalCount}</span> : null}
               <span>重要度 {Math.round(shown.importance * 100)}%</span>
             </div>
             <p>{shown.summary || '（无摘要）'}</p>
+            {shown.kind === 'knowledge' && shown.tags.length > 0 ? (
+              <div className="mn-card-tags">
+                {shown.tags.map(tag => <span key={tag}>{tag}</span>)}
+              </div>
+            ) : null}
             <div className="mn-card-actions">
               {shown.kind === 'task' ? <button type="button" className="btn-secondary btn-sm" onClick={runPrecheck}>执行预检</button> : null}
               {shown.kind === 'memory' ? <button type="button" className="btn-secondary btn-sm" onClick={() => { void openDetail(shown) }}>查看决策详情</button> : null}

@@ -48,6 +48,7 @@ void test('scanAgents：映射 agent_id / 模型 / 权限 / 运行限制', () =>
     assert.deepEqual(manager.allowed_tools, ['read_file', 'bash'])
     assert.deepEqual(manager.denied_tools, ['sql_execute'])
     assert.deepEqual(manager.knowledge_bases, ['finance'])
+    assert.deepEqual(manager.required_skills, [])
     assert.equal(manager.timeout_seconds, 600)
     assert.equal(manager.max_concurrent_runs, 3)
     assert.equal(manager.cost_limit_per_run, 1.5)
@@ -76,6 +77,7 @@ void test('readAgent：按 contracts 解析完整字段，非法值不返回部�
       '  allowed_tools: [read_file]',
       '  denied_tools: [bash]',
       'knowledge_bases: [runbooks]',
+      'required_skills: [system-ops-guide]',
       'timeout_seconds: 120',
       'max_concurrent_runs: 2',
       'cost_limit_per_run: null',
@@ -88,6 +90,7 @@ void test('readAgent：按 contracts 解析完整字段，非法值不返回部�
     if (!read.ok) return
     assert.equal(read.value.systemPrompt, 'follow evidence')
     assert.deepEqual(read.value.knowledgeBases, ['runbooks'])
+    assert.deepEqual(read.value.requiredSkills, ['system-ops-guide'])
     assert.equal(read.value.tier, 'T1')
 
     writeFileSync(join(dir, 'bad.yaml'), 'agent_id: bad\nmax_concurrent_runs: -2\n')

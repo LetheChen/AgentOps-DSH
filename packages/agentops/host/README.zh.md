@@ -37,6 +37,8 @@ kind: "package-reference"
 | `GET /api/agentops/surfaces/asset?digest=<sha256>` | 与表面一起发布的一张 PNG、JPEG、WebP 或 GIF 内容寻址图片 |
 | `GET /api/agentops/tools` | 旧工具目录及每个工具的 DSH 迁移目标 |
 
+定时条目同时固定 `workflow_id` 与 `agent_preset`。到期后为对应 Agent preset 创建会话，并用已保存的输入发送一条固定的 `dag_run` 指令；不再创建通用 `agentops` 调度 Agent，同时要求目标 Agent 不得重跑节点、启动其他工作流、查询业务数据或写知识库。`agent_preset` 为空时，只有工作流中的全部 Agent 节点都指向同一个 preset 才自动推断，否则触发会显式失败。
+
 -----
 
 <a id="understand-the-implementation"></a>
@@ -51,9 +53,12 @@ kind: "package-reference"
 | `src/schedules.ts` | 调度与归档读取 |
 | `src/tool-catalog.ts` | 权限矩阵所用的工具目录与 DSH 迁移目标 |
 | `src/surfaces.ts` | 表面存储、图片资产、发布路由，以及 `present_content` 工具 |
+| `src/preset-catalog.ts` | 只读 Agent preset 发现与 Skill 依赖就绪检查 |
 | `src/dsh.ts` | 插件入口与路由注册 |
 
 工具目录来自 `agentops/mappings/tool-map.yaml`，其中列出每个旧工具的显示名、描述、允许的业务域与是否需要人工审批，并给出替代它的 DSH 插件与工具。没有 DSH 对应物的工具带一条 `note` 说明原因。
+
+`agent_preset_catalog` 为调度器提供有界的只读目录与路由摘要。`list` 隐藏内部 preset，并报告 broken 或依赖未就绪的行；`read` 返回工具、知识库、产物和 Skill 就绪状态，不返回完整系统提示词。`system_ops` 在 `required_skills` 中声明 `system-ops-guide`，因此缺失或禁用的 Skill 会在派发前可见。
 
 </details>
 

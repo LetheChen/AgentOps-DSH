@@ -1,8 +1,10 @@
-import { KnowledgeStore } from './store.js'
+import { createHash } from 'node:crypto'
+
+import { KnowledgeStore, KnowledgeVersionConflictError } from './store.js'
 import type { AddDocumentInput, AddDocumentResult } from './store.js'
 import { isFlatWikiSpace } from './wiki.js'
 import type { SqliteKnowledgeRepository } from './sqlite.js'
-import type { Chunk, Citation, DocumentMeta, KnowledgeSpace, SearchHit, SpaceId } from './types.js'
+import type { Chunk, Citation, DocumentId, DocumentMeta, KnowledgeSpace, SearchHit, SpaceId } from './types.js'
 
 /**
  * Write-through knowledge service: the in-memory store serves reads, the
@@ -12,6 +14,8 @@ import type { Chunk, Citation, DocumentMeta, KnowledgeSpace, SearchHit, SpaceId 
  * so a rejected document never reaches the database.
  */
 export class KnowledgeService {
+  readonly #retrievalCounts = new Map<DocumentId, number>()
+
   constructor(
     private readonly store: KnowledgeStore,
     private readonly repository: SqliteKnowledgeRepository,
@@ -56,8 +60,43 @@ export class KnowledgeService {
    */
   addDocument(input: AddDocumentInput): AddDocumentResult {
     const result = this.store.addDocument(isFlatWikiSpace(input.spaceId) ? { ...input, categoryPath: '' } : input)
-    this.repository.saveDocument(result)
+    this.repository.saveDocument(result, input.expectedVersion)
     return result
+  }
+
+  /**
+   * Append one reviewed revision to an existing document under compare-and-swap.
+   * @param input - target identity, expected version, revision text, and timestamp.
+   * @returns the newly accepted document metadata.
+   */
+  appendRevision(input: {
+    documentId: string
+    expectedVersion: number
+    content: string
+    now?: string
+  }): DocumentMeta {
+    const current = this.repository.listDocuments().find(document => document.id === input.documentId)
+    if (current === undefined) throw new Error(`unknown knowledge document: ${input.documentId}`)
+    if (current.currentVersion !== input.expectedVersion) {
+      throw new KnowledgeVersionConflictError(input.documentId, input.expectedVersion, current.currentVersion)
+    }
+    const previous = this.chunksOf(input.documentId).map(chunk => chunk.text).join('\n\n')
+    const content = `${previous}\n\n${input.content.trim()}\n`
+    const contentHash = createHash('sha256').update(content).digest('hex')
+    const result = this.addDocument({
+      id: input.documentId,
+      spaceId: current.spaceId,
+      categoryPath: current.categoryPath,
+      tags: current.tags,
+      title: current.title,
+      mime: current.mime,
+      text: content,
+      contentHash,
+      parser: 'agentops-evaluation-revision@1',
+      now: input.now ?? new Date().toISOString(),
+      expectedVersion: input.expectedVersion,
+    })
+    return result.meta
   }
 
   /**
@@ -88,14 +127,32 @@ export class KnowledgeService {
   }
 
   /**
-   * Search the readable spaces.
+   * Search the readable spaces and count each distinct returned document once
+   * for the host-process retrieval heat.
    * @param query - user query.
    * @param allowedSpaces - spaces the caller may read.
    * @param limit - optional result cap.
    * @returns ranked hits.
    */
   search(query: string, allowedSpaces: readonly SpaceId[], limit?: number): SearchHit[] {
-    return this.store.search(query, allowedSpaces, limit)
+    const hits = this.store.search(query, allowedSpaces, limit)
+    const seen = new Set<DocumentId>()
+    for (const hit of hits) {
+      const documentId = hit.chunk.documentId
+      if (seen.has(documentId)) continue
+      seen.add(documentId)
+      this.#retrievalCounts.set(documentId, (this.#retrievalCounts.get(documentId) ?? 0) + 1)
+    }
+    return hits
+  }
+
+  /**
+   * Count distinct search calls in this host process that returned one document.
+   * @param documentId - document identity.
+   * @returns number of such search calls.
+   */
+  retrievalCount(documentId: DocumentId): number {
+    return this.#retrievalCounts.get(documentId) ?? 0
   }
 
   /**

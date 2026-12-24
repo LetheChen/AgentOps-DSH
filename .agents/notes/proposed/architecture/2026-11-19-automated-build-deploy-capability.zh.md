@@ -88,9 +88,9 @@ Capability store 继续作为 definitions、instances、bindings 与 credentials
 {
   "schemaVersion": 1,
   "instanceId": "eshp-production",
-  "tenantKey": "gsafety",
+  "tenantKey": "example-tenant",
   "ownerDomain": "smart_ops",
-  "sshInstanceId": "int_fb7f38478f7a44e0af7d84acbacb7ba8",
+  "sshInstanceId": "ssh-example-production",
   "access": {
     "presets": ["deploy_operator"],
     "operations": ["plan", "release", "status", "rollback"]

@@ -43,7 +43,7 @@ const monitorPayload = {
     since: '2026-05-17T00:00:00.000Z',
     daily: [{ date: '2026-11-13', tokens: 1_200, calls: 3 }],
   },
-  capabilities: { cost: false, agentRuntime: false, tips: true },
+  capabilities: { cost: false, agentRuntime: true, tips: true },
 }
 
 const agentsPayload = {
@@ -116,6 +116,18 @@ describe('monitoring center', () => {
         }
         return jsonResponse({ total: totals[status as keyof typeof totals], runs: [] })
       }
+      if (url.pathname === '/api/agentops/monitor/agent-activity') {
+        return jsonResponse({
+          activities: [{
+            agentPreset: 'manager',
+            sessionId: 'session-1',
+            title: '巡检任务执行中',
+            running: true,
+            isSubagent: false,
+            updatedAt: Date.parse('2026-11-14T09:30:00.000Z'),
+          }],
+        })
+      }
       if (url.pathname === '/api/agentops/task-rpc') {
         const body = JSON.parse(typeof init?.body === 'string' ? init.body : '{}') as { endpoint?: string }
         if (body.endpoint === 'agentops/tasks/activities') {
@@ -147,7 +159,8 @@ describe('monitoring center', () => {
     expect(screen.queryByText('总运行')).toBeNull()
     expect(screen.queryByText(/累计/)).toBeNull()
     expect(screen.getAllByText('完成')).toHaveLength(1)
-    expect(await screen.findByText('1 个运行中')).toBeTruthy()
+    expect(await screen.findByText(/1 个正在执行/)).toBeTruthy()
+    expect(screen.getByTitle('巡检任务执行中')).toBeTruthy()
     expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining('/api/agentops/agents'), expect.anything())
   })
 })

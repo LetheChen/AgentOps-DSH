@@ -18,7 +18,7 @@ import { P0_TERMINAL, P0_STATUSES, P0_TRANSITIONS } from './lifecycle/p0.ts'
 import { TASK_STATUSES, TERMINAL, TRANSITIONS } from './status.ts'
 
 /** Bumped when the snapshot shape changes in a way readers must notice. */
-export const TASK_CONTRACT_VERSION = 3
+export const TASK_CONTRACT_VERSION = 4
 
 /** Table creation order for the v2 schema. */
 export const TASK_TABLES = [
@@ -39,6 +39,8 @@ export const TASK_TABLES = [
   'doc_change_proposals',
   'design_doc_changes',
   'task_runs',
+  'task_attempts',
+  'task_outbox',
   'task_leases',
   'design_notes',
   'task_contributions',
@@ -83,6 +85,8 @@ export const TASK_REVISION_TABLES = [
   'design_doc_changes',
   'agent_styles',
   'task_runs',
+  'task_attempts',
+  'task_outbox',
   'task_leases',
   'design_notes',
   'task_contributions',
@@ -124,6 +128,8 @@ export const REVISION_TRIGGER_PREFIXES: Readonly<Record<typeof TASK_REVISION_TAB
   design_doc_changes: 'design_doc_changes_rev_after_',
   agent_styles: 'agent_styles_rev_after_',
   task_runs: 'task_runs_rev_after_',
+  task_attempts: 'task_attempts_rev_after_',
+  task_outbox: 'task_outbox_rev_after_',
   task_leases: 'task_leases_rev_after_',
   design_notes: 'design_notes_rev_after_',
   task_contributions: 'task_contributions_rev_after_',
@@ -234,6 +240,9 @@ export const TASK_INDEXES: readonly TaskIndex[] = [
   { name: 'idx_doc_proposals_task', definition: 'doc_change_proposals(task_id, status)' },
   { name: 'idx_doc_changes_doc', definition: 'design_doc_changes(doc_id, changed_at DESC)' },
   { name: 'idx_task_runs_task', definition: 'task_runs(task_id)' },
+  { name: 'idx_task_attempts_task', definition: 'task_attempts(task_id, attempt_no)' },
+  { name: 'idx_task_attempts_parent', definition: 'task_attempts(parent_attempt_id)' },
+  { name: 'idx_task_outbox_pending', definition: 'task_outbox(status, available_at, created_at)' },
   { name: 'idx_task_leases_task_status', definition: 'task_leases(task_id, status, expires_at)' },
   { name: 'idx_task_leases_session', definition: 'task_leases(session_id, status)' },
   { name: 'idx_task_leases_one_active', definition: "UNIQUE task_leases(task_id) WHERE status = 'active'" },

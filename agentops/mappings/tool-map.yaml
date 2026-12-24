@@ -7,8 +7,16 @@
 # mapped: 插件包 + 工具名（运行期真实存在）；null = 尚未迁移，页面标「未迁移」。
 # 用法：生成器据此产出 preset 行的 only 列表；`mapped: null` 的条目一律不写进 only。
 version: 3
-agents: [build_operator, coding_agent, deploy_operator, log_analyst, log_puller, manager, multi-agent-report, oa_assistant, proposal_planner, quality_inspector, smart_analysis, smart_approval, smart_form, smart_ops, system_ops, smart_query, task_conductor, task_decomposer, task_dispatcher, task_inbox, task_monitor, task_planner, video_creator, weekly-reporter]
+agents: [build_operator, coding_agent, deploy_operator, evaluation_steward, hosting_operator, log_analyst, log_puller, manager, multi-agent-report, oa_assistant, proposal_planner, quality_inspector, smart_analysis, smart_approval, smart_form, smart_ops, system_ops, smart_query, task_conductor, task_decomposer, task_dispatcher, task_inbox, task_monitor, task_planner, video_creator, weekly-reporter]
 tools:
+  agent_preset_catalog:
+    display_name: "Agent 目录"
+    description: "只读发现当前可委派的 Agent preset；list 查看扁平目录，read 查看职责、输入、输出和依赖就绪状态。"
+    allowed_domains: [manager]
+    requires_human_approval: false
+    mapped: { plugin: "@agentops/dsh-host/tools", tool: "agent_preset_catalog" }
+    used_by: [manager]
+    note: "读取 DSH preset registry 的只读投影，不维护第二份路由目录"
   subagent:
     display_name: "派发子任务"
     description: "启动一个业务 Agent 子代理执行任务；立即返回 subagentId，完成后结果自动回投给派发者。执行方式（skill 或其工作流）由该 Agent 的 preset 声明决定。"
@@ -324,6 +332,34 @@ tools:
     requires_human_approval: false
     mapped: { plugin: "@agentops/dsh-host/tools", tool: "present_content" }
     used_by: [manager, oa_assistant, smart_analysis, smart_query, system_ops]
+  deployment_instance_draft:
+    display_name: "托管实例草案"
+    description: "校验构建实例与部署实例草案，不写数据库。"
+    allowed_domains: [smart_ops]
+    requires_human_approval: false
+    mapped: { plugin: "@agentops/dsh-deployment/hosting-tools", tool: "deployment_instance_draft" }
+    used_by: [hosting_operator]
+  deployment_instance_create:
+    display_name: "创建托管实例"
+    description: "以 disabled 状态创建构建实例与部署实例，并绑定 preset。"
+    allowed_domains: [smart_ops]
+    requires_human_approval: true
+    mapped: { plugin: "@agentops/dsh-deployment/hosting-tools", tool: "deployment_instance_create" }
+    used_by: [hosting_operator]
+  deployment_instance_bind:
+    display_name: "绑定托管实例"
+    description: "把构建实例、部署实例与已有 SSH 实例绑定到对应 preset。"
+    allowed_domains: [smart_ops]
+    requires_human_approval: true
+    mapped: { plugin: "@agentops/dsh-deployment/hosting-tools", tool: "deployment_instance_bind" }
+    used_by: [hosting_operator]
+  deployment_instance_verify:
+    display_name: "校验托管实例"
+    description: "对托管实例执行只读预检；全部通过后才允许启用。"
+    allowed_domains: [smart_ops]
+    requires_human_approval: false
+    mapped: { plugin: "@agentops/dsh-deployment/hosting-tools", tool: "deployment_instance_verify" }
+    used_by: [hosting_operator]
   artifact_build:
     display_name: "本地构建产物"
     description: "按已授权的 artifact-build 实例执行本地构建、校验输出并写 release manifest；不持有生产 SSH 凭证。"

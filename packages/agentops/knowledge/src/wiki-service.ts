@@ -8,6 +8,7 @@
  * @module @agentops/dsh-knowledge/wiki-service
  */
 
+import { extractDocumentReferences } from './references.js'
 import type { KnowledgeService } from './service.js'
 import type { SqliteKnowledgeRepository } from './sqlite.js'
 import {
@@ -237,7 +238,8 @@ export class WikiService {
   }
 
   /**
-   * Project readable documents into memory-nebula nodes.
+   * Project readable documents into memory-nebula nodes, including their
+   * content references to other readable documents and host-process search heat.
    * @param readableSpaces - spaces the caller may read.
    * @returns searchable knowledge nodes with Wiki metadata when available.
    */
@@ -246,27 +248,31 @@ export class WikiService {
     const spaces = new Map(this.knowledge.listSpaces().map(space => [space.id, space.name]))
     const pages = new Map(this.repository.listWikiPages().map(page => [page.documentId, page]))
     const drafts = new Map(this.repository.listWikiDrafts().map(draft => [draft.id, draft]))
-    return this.knowledge.listDocuments()
-      .filter(document => visible.includes(document.spaceId))
-      .map((document) => {
-        const page = pages.get(document.id)
-        const draft = page === undefined ? undefined : drafts.get(page.draftId)
-        return {
-          documentId: document.id,
-          spaceId: document.spaceId,
-          spaceName: spaces.get(document.spaceId) ?? document.spaceId,
-          title: document.title,
-          summary: this.knowledge.chunksOf(document.id)[0]?.text.slice(0, 240) ?? document.title,
-          tags: document.tags,
-          updatedAt: document.updatedAt,
-          version: document.currentVersion,
-          pageType: page?.pageType ?? 'document',
-          categoryPath: page?.categoryPath ?? document.categoryPath,
-          sourceTaskId: draft?.sourceTaskId ?? null,
-          wikiPageId: page?.id ?? null,
-          status: page?.status ?? document.status,
-        }
-      })
+    const documents = this.knowledge.listDocuments().filter(document => visible.includes(document.spaceId))
+    const targets = documents.map(document => ({ documentId: document.id, title: document.title }))
+    return documents.map((document) => {
+      const page = pages.get(document.id)
+      const draft = page === undefined ? undefined : drafts.get(page.draftId)
+      const chunks = this.knowledge.chunksOf(document.id)
+      const content = chunks.map(chunk => chunk.text).join('\n')
+      return {
+        documentId: document.id,
+        spaceId: document.spaceId,
+        spaceName: spaces.get(document.spaceId) ?? document.spaceId,
+        title: document.title,
+        summary: chunks[0]?.text.slice(0, 240) ?? document.title,
+        tags: document.tags,
+        references: extractDocumentReferences(content, document.id, targets),
+        retrievalCount: this.knowledge.retrievalCount(document.id),
+        updatedAt: document.updatedAt,
+        version: document.currentVersion,
+        pageType: page?.pageType ?? 'document',
+        categoryPath: page?.categoryPath ?? document.categoryPath,
+        sourceTaskId: draft?.sourceTaskId ?? null,
+        wikiPageId: page?.id ?? null,
+        status: page?.status ?? document.status,
+      }
+    })
   }
 
   /**

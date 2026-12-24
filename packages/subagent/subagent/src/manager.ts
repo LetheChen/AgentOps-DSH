@@ -380,7 +380,9 @@ export class SubagentManager {
     const request = spec.request
     const parent = request.parent
     this.assertAdmitting(parent)
-    const persistence = spec.delivery === 'caller' ? this.ctx.get('sessionPersistence') : this.requirePersistence()
+    const persistence = spec.delivery === 'caller' && spec.persistence !== 'required'
+      ? this.ctx.get('sessionPersistence')
+      : this.requirePersistence()
     assertSubagentMaxDepth(request.maxDepth)
     const childId = spec.childId ?? brandString<SessionId>(randomUUID())
     this.assertChildIdAvailable(childId)

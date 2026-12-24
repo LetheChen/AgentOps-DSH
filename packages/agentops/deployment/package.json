@@ -16,6 +16,10 @@
     "./tools": {
       "types": "./lib/types/tools-plugin.d.ts",
       "default": "./lib/types/tools-plugin.js"
+    },
+    "./hosting-tools": {
+      "types": "./lib/types/hosting-plugin.d.ts",
+      "default": "./lib/types/hosting-plugin.js"
     }
   },
   "scripts": {

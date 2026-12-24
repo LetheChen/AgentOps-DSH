@@ -18,6 +18,7 @@ permissions:
   - approval_query
   - finalize
   - request_cross_domain
+  - web_login_fill
   denied_tools:
   - sql_query
   - sql_execute

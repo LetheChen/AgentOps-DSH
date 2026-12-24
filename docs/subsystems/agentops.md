@@ -330,6 +330,23 @@ Root-owned deployment journal and capability store.
 
 Source: [`packages/agentops/deployment/src/dsh.ts`](../../packages/agentops/deployment/src/dsh.ts)
 
+<a id="ctxknowledgerevisionwriter--knowledgerevisionwriter"></a>
+
+### `ctx.knowledgeRevisionWriter` — `KnowledgeRevisionWriter`
+
+Service Definition used by evaluation publication.
+
+```ts cordis-catalog
+/**
+ * Publish reviewed content as the next version of an existing document.
+ * @param input - document identity, expected version, and reviewed content.
+ * @returns the published revision metadata.
+ */
+appendRevision(input: AppendKnowledgeRevisionInput): KnowledgeRevisionPublication
+```
+
+Source: [`packages/agentops/knowledge/src/revision.ts`](../../packages/agentops/knowledge/src/revision.ts)
+
 <a id="ctxlogcollection--logcollectionruntime"></a>
 
 ### `ctx.logCollection` — `LogCollectionRuntime`

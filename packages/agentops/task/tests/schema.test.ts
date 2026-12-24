@@ -189,6 +189,18 @@ void test('schema v2 upgrades by adding task_leases', () => {
   db.close()
 })
 
+void test('schema v3 upgrades by adding task attempts and source outbox', () => {
+  const db = fresh()
+  db.exec('DROP TABLE task_outbox')
+  db.exec('DROP TABLE task_attempts')
+  db.exec('PRAGMA user_version = 3')
+  assert.doesNotThrow(() => { assertSchemaVersion(db) })
+  assert.equal(readUserVersion(db), SCHEMA_VERSION)
+  assert.ok(names(db, 'table').includes('task_attempts'))
+  assert.ok(names(db, 'table').includes('task_outbox'))
+  db.close()
+})
+
 void test('global_revision 初始化为单行 0', () => {
   const db = fresh()
   const row = db.prepare('SELECT singleton, revision FROM global_revision').get() as { singleton: number; revision: number }

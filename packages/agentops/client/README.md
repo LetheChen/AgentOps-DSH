@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-Every AgentOps screen in the Web GUI is one panel registered by this package. Panels read `/api/agentops/*` routes directly and render the host response; the workflow panel also keeps its open workflow, YAML draft, validation state, compiled preview, Agent node library, and current canvas selection. The `agentopsWorkflows`, `agentopsRuns`, `agentopsCollaboration`, `agentopsSecurity`, `agentopsMenu`, and `agentopsTasks` locale namespaces cover English, Chinese, Japanese, Spanish, French, German, Russian, and Portuguese.
+Every AgentOps screen in the Web GUI is one panel registered by this package. Panels read `/api/agentops/*` routes directly and render the host response; the workflow panel also keeps its open workflow, YAML draft, validation state, compiled preview, Agent node library, and current canvas selection. The `agentopsWorkflows`, `agentopsRuns`, `agentopsCollaboration`, `agentopsSecurity`, `agentopsEvaluation`, `agentopsMenu`, and `agentopsTasks` locale namespaces cover English, Chinese, Japanese, Spanish, French, German, Russian, and Portuguese.
 
 ## Table of Contents
 
@@ -53,6 +53,9 @@ Use it when adding or changing an AgentOps screen; the host side lives in the si
 | `src/client/run-history-locales.ts` | Run-history dictionaries for the eight registered languages |
 | `src/client/security-api.ts` | Strict parsing and request errors for the four read-only security endpoints |
 | `src/client/security-locales.ts` | Security dictionaries for the eight registered languages |
+| `src/client/evaluation-api.ts` | Typed evaluation requests, HTTP status errors, and plain-text route failure handling |
+| `src/client/evaluation-panel.tsx` | Evaluation overview, standards, bindings, records, queue, and knowledge revision review |
+| `src/client/evaluation-locales/` | Evaluation-center dictionaries for the eight registered languages |
 | `src/client/workflow-editor-api.ts` | Typed browser-fetch wrappers and strict response parsing for the catalogue, source, validation, source-only edits, CAS save, run hints, and workflow launch |
 | `src/client/workflow-editor-logic.ts` | Pure source selection, request ordering, and validation helpers |
 | `src/client/workflow-yaml-editor.tsx` | YAML textarea, line gutter, issue list, and issue navigation |
@@ -62,7 +65,7 @@ Use it when adding or changing an AgentOps screen; the host side lives in the si
 | `src/client/locales.ts` | Workflow-panel dictionaries for the eight registered languages |
 | `src/panel.tsx` | Shared panel shell |
 
-The sidebar has four groups and four top-level panels. **Agent management** holds collaboration, workflows, agents, and run history; **Task management** holds the task board and task report; **Security management** holds users, roles, login sessions, and API tokens; **System settings** holds schedules and credentials. Knowledge, monitor, session replay, and generative UI stay top level. The generative-UI panel renders A2UI surfaces, including safe HTTP(S) images and Host-served content-addressed image cards published through `present_content` with `content_type: "image"`. Cards are dragged with the mouse to reorder the board; the order persists, replacing a card keeps its slot, and a new card appends. `menu.ts` is the only place that describes this layout, and it names the dictionary namespace and key behind every label, so a missing label or glyph is a compile error.
+The sidebar has five groups and four top-level panels. **Agent management** holds collaboration, workflows, agents, and run history; **Task management** holds the task board and task report; **Evaluation center** owns execution evaluation, reference standards, bindings, jobs, and knowledge revisions; **Security management** holds users, roles, login sessions, and API tokens; **System settings** holds schedules and credentials. Knowledge, monitor, session replay, and generative UI stay top level. The generative-UI panel renders A2UI surfaces, including safe HTTP(S) images and Host-served content-addressed image cards published through `present_content` with `content_type: "image"`. Cards are dragged with the mouse to reorder the board; the order persists, replacing a card keeps its slot, and a new card appends. `menu.ts` is the only place that describes this layout, and it names the dictionary namespace and key behind every label, so a missing label or glyph is a compile error.
 
 Run history and the collaboration view describe the same runs. The run history panel hands the chosen run to the collaboration panel through a one-shot handoff slot and the layout switches to the collaboration panel, which claims the run id on mount.
 

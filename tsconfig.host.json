@@ -577,6 +577,7 @@
     { "path": "./packages/agentops/log-collection" },
     { "path": "./packages/agentops/knowledge" },
     { "path": "./packages/agentops/dag" },
+    { "path": "./packages/agentops/evaluation" },
     { "path": "./packages/agentops/task" },
     { "path": "./packages/agentops/security" },
     { "path": "./packages/agentops/db" },

@@ -1,5 +1,5 @@
 {
-  "contractVersion": 3,
+  "contractVersion": 4,
   "tables": [
     "global_revision",
     "projects",
@@ -18,6 +18,8 @@
     "doc_change_proposals",
     "design_doc_changes",
     "task_runs",
+    "task_attempts",
+    "task_outbox",
     "task_leases",
     "design_notes",
     "task_contributions",
@@ -57,6 +59,8 @@
     "design_doc_changes",
     "agent_styles",
     "task_runs",
+    "task_attempts",
+    "task_outbox",
     "task_leases",
     "design_notes",
     "task_contributions",
@@ -99,6 +103,8 @@
     "design_doc_changes": "design_doc_changes_rev_after_",
     "agent_styles": "agent_styles_rev_after_",
     "task_runs": "task_runs_rev_after_",
+    "task_attempts": "task_attempts_rev_after_",
+    "task_outbox": "task_outbox_rev_after_",
     "task_leases": "task_leases_rev_after_",
     "design_notes": "design_notes_rev_after_",
     "task_contributions": "task_contributions_rev_after_",
@@ -170,6 +176,12 @@
     "task_runs_rev_after_insert",
     "task_runs_rev_after_update",
     "task_runs_rev_after_delete",
+    "task_attempts_rev_after_insert",
+    "task_attempts_rev_after_update",
+    "task_attempts_rev_after_delete",
+    "task_outbox_rev_after_insert",
+    "task_outbox_rev_after_update",
+    "task_outbox_rev_after_delete",
     "task_leases_rev_after_insert",
     "task_leases_rev_after_update",
     "task_leases_rev_after_delete",
@@ -341,6 +353,18 @@
     {
       "name": "idx_task_runs_task",
       "definition": "task_runs(task_id)"
+    },
+    {
+      "name": "idx_task_attempts_task",
+      "definition": "task_attempts(task_id, attempt_no)"
+    },
+    {
+      "name": "idx_task_attempts_parent",
+      "definition": "task_attempts(parent_attempt_id)"
+    },
+    {
+      "name": "idx_task_outbox_pending",
+      "definition": "task_outbox(status, available_at, created_at)"
     },
     {
       "name": "idx_task_leases_task_status",
@@ -1149,10 +1173,10 @@
     ]
   },
   "counts": {
-    "tables": 38,
-    "revisionTables": 37,
-    "indexes": 56,
-    "triggers": 142,
+    "tables": 40,
+    "revisionTables": 39,
+    "indexes": 59,
+    "triggers": 148,
     "routes": 58,
     "canonicalRoutes": 4,
     "p0Edges": 9,

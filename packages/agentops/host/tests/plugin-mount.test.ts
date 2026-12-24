@@ -39,6 +39,7 @@ void test('root apply 只挂路由，不触碰工具注册表', () => {
 void test('tools 半只注册一个只读工具，不写会话、不读文件', () => {
   const registered: { name: string }[] = []
   const ctx = {
+    get: () => undefined,
     tools: {
       register: (definition: { name: string }) => {
         registered.push(definition)
@@ -47,7 +48,7 @@ void test('tools 半只注册一个只读工具，不写会话、不读文件', 
     },
   }
   applyTools(ctx as never)
-  assert.deepEqual(registered.map(tool => tool.name).sort(), ['agentops_system_status', 'board_cleanup', 'present_content'])
+  assert.deepEqual(registered.map(tool => tool.name).sort(), ['agent_preset_catalog', 'agentops_system_status', 'board_cleanup', 'present_content'])
 })
 
 void test('tools 半在缺少 tools 服务时抛出，而不是静默成功', () => {

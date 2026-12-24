@@ -24,7 +24,7 @@ This package closes the LLM Wiki chain: task reports enter a durable draft box, 
 <a id="use-this-package"></a>
 ## Use this package
 
-Use it to serve document retrieval and LLM Wiki maintenance. Curated space content still lives in [`../knowledge-base/`](../knowledge-base/GUIDE.md), which defines ten macro knowledge domains. Finance, HR, operations, project analysis, and review are flat; the other domains use stable document-type categories. Drafts without an explicit target are routed automatically, while uncertain material goes to review. Publishing a draft writes Markdown into the selected space, where `knowledge_search`, smart-query agents, and the memory nebula read the same versioned material. Agents can search knowledge and, where a preset allows it, list maintained categories, create checked Wiki drafts, re-run checks, and publish a ready draft into an existing space and category; they never create top-level knowledge spaces.
+Use it to serve document retrieval and LLM Wiki maintenance. Curated space content still lives in [`../knowledge-base/`](../knowledge-base/GUIDE.md), which defines ten macro knowledge domains. Finance, HR, project analysis, and review are flat; operations uses `系统运维手册` and `项目部署档案`, and the other domains use stable document-type categories. Drafts without an explicit target are routed automatically, while uncertain material goes to review. Publishing a draft writes Markdown into the selected space, where `knowledge_search`, smart-query agents, and the memory nebula read the same versioned material. Agents can search knowledge and, where a preset allows it, list maintained categories, create checked Wiki drafts, re-run checks, and publish a ready draft into an existing space and category; they never create top-level knowledge spaces. The mounted `knowledgeRevisionWriter` appends a reviewed evaluation revision to an existing document only when its expected version still matches, then records the publication in the Wiki operation log.
 
 -----
 
@@ -41,6 +41,7 @@ Use it to serve document retrieval and LLM Wiki maintenance. Curated space conte
 | `src/http.ts` | Routes with the `readableSpaces` filter |
 | `src/wiki.ts` | Page types, schema, draft analysis and Markdown publication |
 | `src/wiki-service.ts` | Draft checks, category maintenance, publication, operation log and memory projection |
+| `src/revision.ts` | Compare-and-swap revision writer exposed to the evaluation package |
 | `src/tools.ts` | Model-facing search, import-plan and Wiki tools |
 
 </details>
@@ -71,6 +72,7 @@ None; this package neither constructs nor sends model requests.
 - **Semantic contradictions need review** — deterministic checks catch structure, hashes, secrets and related pages; the agent must still judge semantic disagreement.
 - **Publication is explicit** — a draft can be checked automatically, but publishing needs a selected target space or an enabled model tool call.
 - **Automatic categories start unreviewed** — Agents may create a new category when no existing path matches; a reviewer confirms it later.
+- **Revision append reconstructs current text from chunks** — the compare-and-swap path preserves every version but appends to normalized chunk text rather than a separately stored raw source.
 - **BM25 only** — there is no embedding or hybrid ranking path.
 - **A corpus sync needs a restart** — writing the database from another process is safe, but the running host serves its in-memory index until it restarts.
 

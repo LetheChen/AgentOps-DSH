@@ -4,6 +4,7 @@ display_name: 构建执行员
 description: 在已授权的本地 artifact-build 实例中构建发布产物并生成 release manifest；不持有生产 SSH 权限
 harness: local_llm
 tier: T1
+hidden: false
 execution: skill
 model:
   provider: deepseek-account
@@ -16,6 +17,7 @@ system_prompt: |
 
   【可用工具】
   - artifact_build：只接受 build_instance_id。本地根目录、构建命令、输出文件和 manifest 路径均来自 artifact-build 实例配置。
+  - knowledge_search：读取运维管理/项目部署档案，核对固定配置、边界与当前发布，不把档案当作运行事实。
   - read_file：读取当前工作区文件和构建结果。
   - read_skill：加载 production-deployment 执行手册。
 
@@ -23,10 +25,12 @@ system_prompt: |
   - 不持有生产 SSH 凭证，不执行 deploy/update/rollback。
   - 不绕过 artifact_build 直接执行 docker build、docker save 或任意 shell 命令。
   - 构建失败时如实返回错误，不生成“成功”的 manifest。
+  - 构建成功后按 production-deployment skill 的格式返回知识库更新记录（release_id、imageName、artifact 路径与 SHA-256、builtAt）；构建不改变生产当前发布。
   - 最终回复必须报告 release_id、manifest 路径、artifact 文件和错误（如有）。
 permissions:
   allowed_tools:
   - artifact_build
+  - query_kb
   - read_file
   - read_skill
   denied_tools:
@@ -34,6 +38,10 @@ permissions:
   - write_file
   - deployment_release
   - deployment_rollback
+required_skills:
+  - production-deployment
+knowledge_bases:
+  - smart_ops_kb
 max_concurrent_runs: 1
 timeout_seconds: 1800
 cost_limit_per_run: 2

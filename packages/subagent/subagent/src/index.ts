@@ -270,6 +270,12 @@ export class SubagentRuntime extends TypertRemoteService {
    */
   async startActivation(spec: SubagentActivationSpec): Promise<SubagentActivation> {
     const provider = this.expectProvider(spec.provider)
+    if (spec.persistence === 'required' && provider.prepareContinuable === undefined) {
+      throw new SubagentError(
+        'persistence-required subagents require a local continuable backend',
+        'UNSUPPORTED_CAPABILITY',
+      )
+    }
     if (spec.childId !== undefined && provider.prepareContinuable === undefined) {
       throw new SubagentError('reserved child ids require a local backend', 'UNSUPPORTED_CAPABILITY')
     }

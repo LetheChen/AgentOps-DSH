@@ -58,10 +58,16 @@ native/system/test/bin/
 # Local tool artifacts and internal reports
 .playwright-cli/
 .workbuddy/
+.tmp/
+.tmp-captcha/
+# Test scratch directories left in the repository root by interrupted runs.
+/.dsh-sdk-client-relcwd-*/
+/undefined/
 assets/supagent-video-script-illustrations/
 reports/
 
 # Runtime databases, logs, and credentials
+packages/agentops/deploy/data/
 *.db
 *.db-*
 *.sqlite
@@ -76,9 +82,11 @@ reports/
 /video-projects/
 /qa/
 
-# Real internal OA approval knowledge: kept out of the repository, synced into the
-# runtime knowledge DB only on machines that explicitly opt in.
+# Real production knowledge is kept out of this public repository and synced into the
+# runtime knowledge DB only on machines that explicitly opt in. The checked-in public
+# corpus keeps sanitized seeds; production records live in the separate private repo.
 packages/agentops/knowledge-base/业务资产/智能审批/
+packages/agentops/knowledge-base/运维管理/项目部署档案/
 
 # Agent review drafts and specs (working material, not shipped)
 /agentops/reviews/

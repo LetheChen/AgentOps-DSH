@@ -63,6 +63,13 @@
         schemaMode: v1
         agentDir: !!js dshHomePath('agentops', 'agents')
 
+    - id: agentops-evaluation
+      name: '@agentops/dsh-evaluation'
+      config:
+        dbPath: !!js dshHomePath('agentops', 'evaluation.db')
+        runDbPath: !!js dshHomePath('agentops', 'runs.db')
+        standardsDir: !!js dshHomePath('agentops', 'evaluation', 'standards')
+
 
     # M8 — security domain: users, roles, sessions, usage and audit in a new DB.
     - id: agentops-vault

@@ -63,6 +63,7 @@ import {
 import { VaultIcon, VaultPanel } from './vault-panel.tsx'
 import { SessionReplayIcon, SessionReplayPanel } from './session-replay-panel.tsx'
 import { MonitorIcon, MonitorPanel } from './monitor-panel.tsx'
+import { EvaluationIcon } from './evaluation-panel.tsx'
 import { TaskCenterIcon, TaskCenterPanel } from './task-center-panel.tsx'
 import { InboxIcon, InboxPanel } from './inbox-panel.tsx'
 import { StarMapIcon, StarMapPanel } from './starmap-panel.tsx'
@@ -95,6 +96,18 @@ import {
   ru as runsRu,
   zh as runsZh,
 } from './run-history-locales.js'
+import {
+  EVALUATION_NS,
+  de as evaluationDe,
+  en as evaluationEn,
+  es as evaluationEs,
+  fr as evaluationFr,
+  ja as evaluationJa,
+  pt as evaluationPt,
+  ru as evaluationRu,
+  zh as evaluationZh,
+} from './evaluation-locales/index.js'
+import { EvaluationPanel } from './evaluation-panel.js'
 import {
   SECURITY_NS,
   de as securityDe,
@@ -142,6 +155,7 @@ const AGENTS_PANEL_ID = 'agentops-agents'
 const SCHEDULES_PANEL_ID = 'agentops-schedules'
 const SKILLS_PANEL_ID = 'agentops-skills'
 const RUNS_PANEL_ID = 'agentops-runs'
+const EVALUATION_PANEL_ID = 'agentops-evaluation'
 const RUN_LOG_PANEL_ID = 'agentops-run-log'
 const SECURITY_USERS_PANEL_ID = 'agentops-security-users'
 const SECURITY_ROLES_PANEL_ID = 'agentops-security-roles'
@@ -185,6 +199,19 @@ export function apply(ctx: Context): void {
       pt: runsPt,
     }),
     'agentops-client: run history dictionaries',
+  )
+  ctx.effect(
+    () => ctx.locale.register(EVALUATION_NS, {
+      zh: evaluationZh,
+      en: evaluationEn,
+      ja: evaluationJa,
+      es: evaluationEs,
+      fr: evaluationFr,
+      de: evaluationDe,
+      ru: evaluationRu,
+      pt: evaluationPt,
+    }),
+    'agentops-client: evaluation dictionaries',
   )
   ctx.effect(
     () => ctx.locale.register(COLLAB_NS, {
@@ -266,6 +293,7 @@ export function apply(ctx: Context): void {
   )
   const workflowT = ctx.locale.bind(NS)
   const runsT = ctx.locale.bind(RUNS_NS)
+  const evaluationT = ctx.locale.bind(EVALUATION_NS)
   const collabT = ctx.locale.bind(COLLAB_NS)
   const agentsT = ctx.locale.bind(AGENTS_NS)
   const securityT = ctx.locale.bind(SECURITY_NS)
@@ -329,6 +357,12 @@ export function apply(ctx: Context): void {
       },
     }),
   }, RunLogPanel))
+
+  ctx.slots.inject('main', () => ctx.slots.register({
+    name: 'main',
+    key: EVALUATION_PANEL_ID,
+    locale: EVALUATION_NS,
+  }, EvaluationPanel))
 
   ctx.slots.inject('main', () => ctx.slots.register({
     name: 'main',
@@ -455,6 +489,7 @@ export function apply(ctx: Context): void {
     projects: ProjectsIcon,
     taskReport: TaskCenterIcon,
     monitor: MonitorIcon,
+    evaluation: EvaluationIcon,
     users: AgentsIcon,
     roles: SecurityIcon,
     sessions: RunHistoryIcon,
@@ -475,6 +510,7 @@ export function apply(ctx: Context): void {
       case 'agentopsCollaboration': return collabT(label.key)
       case 'agentopsRuns': return runsT(label.key)
       case 'agentopsSecurity': return securityT(label.key)
+      case 'agentopsEvaluation': return evaluationT(label.key)
     }
   }
   const sections = new Map<string, SlotListSection>(AGENTOPS_MENU_SECTIONS.map(section => [

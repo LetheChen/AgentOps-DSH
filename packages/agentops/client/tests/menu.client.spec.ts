@@ -29,6 +29,7 @@ describe('AgentOps sidebar menu', () => {
         ['agent-management', 50, true],
         ['capability-center', 52.5, true],
         ['task-management', 53, true],
+        ['evaluation-center', 56.5, true],
         ['observability', 57.5, true],
         ['security-management', 59, false],
       ])
@@ -40,6 +41,13 @@ describe('AgentOps sidebar menu', () => {
       ['agentops-workflows', 53],
       ['agentops-agents', 54],
     ])
+  })
+
+  it('keeps execution evaluation in its own center rather than runtime monitoring', () => {
+    expect(rowsOf('evaluation-center').map(row => [row.id, row.order, row.icon])).toEqual([
+      ['agentops-evaluation', 56.6, 'evaluation'],
+    ])
+    expect(rowsOf('observability').map(row => row.id)).not.toContain('agentops-evaluation')
   })
 
   it('groups monitoring, the unified run log, and control-plane audit under runtime observability', () => {
@@ -94,6 +102,6 @@ describe('AgentOps sidebar menu', () => {
       ...AGENTOPS_MENU_SECTIONS.map(section => section.order),
       ...AGENTOPS_MENU_ROWS.filter(row => row.section === undefined).map(row => row.order),
     ].sort((a, b) => a - b)
-    expect(topLevel).toEqual([50, 51, 52.5, 53, 57.5, 59])
+    expect(topLevel).toEqual([50, 51, 52.5, 53, 56.5, 57.5, 59])
   })
 })

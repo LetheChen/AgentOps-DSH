@@ -357,6 +357,12 @@ void test('执行：幂等键、单活跃运行、终态与状态门禁', () => 
   )
   const done = h.service.finishRun({ taskId: task.taskId, linkId: run.linkId, status: 'succeeded', actor: agent() })
   assert.equal(done.status, 'succeeded')
+  const firstAttempt = h.service.listTaskAttempts(task.taskId)[0]!
+  assert.equal(firstAttempt.status, 'completed')
+  assert.equal(firstAttempt.attemptNo, 1)
+  assert.equal(h.service.listTaskOutbox().length, 1)
+  const outboxPayload = JSON.parse(h.service.listTaskOutbox()[0]?.payload ?? '{}') as { linkId?: unknown }
+  assert.equal(outboxPayload.linkId, run.linkId)
   assert.throws(
     () => h.service.finishRun({ taskId: task.taskId, linkId: run.linkId, status: 'failed', actor: agent() }),
     (error: unknown) => code(error) === 'invalid_request',
@@ -364,5 +370,9 @@ void test('执行：幂等键、单活跃运行、终态与状态门禁', () => 
   const second = h.service.execute({ taskId: task.taskId, ifVersion: task.version + 2, actor: agent() })
   assert.notEqual(second.linkId, run.linkId)
   assert.equal(h.service.listRuns(task.taskId).length, 2)
+  const attempts = h.service.listTaskAttempts(task.taskId)
+  assert.deepEqual(attempts.map(item => item.attemptNo), [1, 2])
+  assert.equal(attempts[1]?.rootAttemptId, firstAttempt.rootAttemptId)
+  assert.equal(attempts[1]?.parentAttemptId, firstAttempt.attemptId)
   h.db.close()
 })

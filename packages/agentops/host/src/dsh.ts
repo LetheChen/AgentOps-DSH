@@ -22,6 +22,7 @@ import { registerAgentsRoute } from './agents.ts'
 import { registerCatalogRoutes } from './catalog.ts'
 import { registerAgentModelsRoute } from './models.ts'
 import { registerSessionRoutes } from './sessions.ts'
+import { registerAgentActivityRoute } from './monitor-activity.ts'
 import type { SessionQueryLike } from './sessions.ts'
 import { registerArchiveRoute } from './archive.ts'
 import { registerSchedulesRoute, ScheduleRuntime } from './schedules.ts'
@@ -184,6 +185,12 @@ export function apply(ctx: Context, config: HostPluginConfig = {}): void {
     // deployment has no session persistence, which the page must show as empty.
     const query = ctx.get('sessionQuery') as SessionQueryLike | undefined
     if (query !== undefined) registerSessionRoutes(connectionCtx, query)
+
+    // Live Agent activity for the monitor center: wait for the session
+    // controller instead of reading it once at apply time.
+    connectionCtx.inject(['sessionController'], (sessionCtx) => {
+      registerAgentActivityRoute(connectionCtx, sessionCtx.sessionController)
+    })
 
     const dir = config.agentDir?.trim() ?? process.env.AGENTOPS_AGENT_DIR?.trim() ?? ''
     if (dir.length > 0) registerAgentsRoute(connectionCtx, dir)

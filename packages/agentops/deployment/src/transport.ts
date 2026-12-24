@@ -182,10 +182,19 @@ export class Ssh2DeploymentTransport implements DeploymentTransport {
       signal?.addEventListener('abort', () => {
         finish(new DeploymentError('DEPLOYMENT_TIMEOUT', 'upload cancelled'))
       }, { once: true })
+      let ready = false
       client.once('error', (error) => {
+        if (ready) {
+          finish(new DeploymentError('DEPLOYMENT_ARTIFACT_INVALID', `upload interrupted: ${error.message}`, {
+            cause: error,
+            action: 'The new image was not loaded; retry the release.',
+          }))
+          return
+        }
         finish(new DeploymentError('DEPLOYMENT_SSH_AUTH_FAILED', error.message, { cause: error }))
       })
       client.once('ready', () => {
+        ready = true
         client.sftp((error, sftp) => {
           if (error !== undefined) {
             finish(new DeploymentError('DEPLOYMENT_SSH_AUTH_FAILED', error.message, { cause: error }))
@@ -252,8 +261,8 @@ function baseConnectConfig(config: DeploymentSshConfig): ConnectConfig {
     port: config.port,
     username: config.username,
     readyTimeout: 15_000,
-    keepaliveInterval: 5_000,
-    keepaliveCountMax: 2,
+    keepaliveInterval: 30_000,
+    keepaliveCountMax: 10,
   }
 }
 

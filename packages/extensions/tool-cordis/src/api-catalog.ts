@@ -1655,6 +1655,19 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
     ],
   },
   {
+    key: 'knowledgeRevisionWriter',
+    summary: 'Service Definition used by evaluation publication.',
+    description: 'Service Definition used by evaluation publication.',
+    methods: [
+      {
+        signature: 'appendRevision(input: AppendKnowledgeRevisionInput): KnowledgeRevisionPublication',
+        description: 'Publish reviewed content as the next version of an existing document.',
+        parameters: [{ name: 'input', description: 'document identity, expected version, and reviewed content.' }],
+        returns: 'the published revision metadata.',
+      },
+    ],
+  },
+  {
     key: 'llm',
     summary: 'The abstract `llm` service: an adapter registry plus a streaming model-call API, interceptable via the `llm/stream` waterfall.',
     description: 'The abstract `llm` service: an adapter registry plus a streaming model-call API, interceptable via the `llm/stream` waterfall.',
@@ -5261,6 +5274,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export type ApiSessionAgentResult = {\n    readonly agent: Agent;\n} | {\n    readonly error: ApiSessionAgentError;\n};',
   },
   {
+    name: 'AppendKnowledgeRevisionInput',
+    declaration: 'export interface AppendKnowledgeRevisionInput {\n    readonly documentId: string;\n    readonly expectedVersion: number;\n    readonly content: string;\n    readonly now?: string;\n}',
+  },
+  {
     name: 'ApprovalOutcome',
     declaration: 'export type ApprovalOutcome = \'allowed-once\' | \'rejected\' | \'cancelled\' | \'unavailable\';',
   },
@@ -6539,6 +6556,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'JsonValue',
     declaration: 'export type JsonValue = null | boolean | number | string | JsonValue[] | {\n    [key: string]: JsonValue;\n};',
+  },
+  {
+    name: 'KnowledgeRevisionPublication',
+    declaration: 'export interface KnowledgeRevisionPublication {\n    readonly documentId: string;\n    readonly previousVersion: number;\n    readonly publishedVersion: number;\n    readonly pageRevision: number;\n    readonly contentHash: string;\n    readonly publishedAt: string;\n}',
   },
   {
     name: 'KvFacet',
@@ -8622,7 +8643,7 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'SubagentActivationSpec',
-    declaration: 'export interface SubagentActivationSpec {\n    readonly provider: string;\n    readonly label: string;\n    readonly childId?: SessionId;\n    readonly request: Omit<SubagentStartRequest, \'label\' | \'signal\'>;\n    readonly signal: AbortSignal;\n    readonly delivery: \'parent\' | \'caller\';\n}',
+    declaration: 'export interface SubagentActivationSpec {\n    readonly provider: string;\n    readonly label: string;\n    readonly childId?: SessionId;\n    readonly request: Omit<SubagentStartRequest, \'label\' | \'signal\'>;\n    readonly signal: AbortSignal;\n    readonly delivery: \'parent\' | \'caller\';\n    readonly persistence?: \'required\';\n}',
   },
   {
     name: 'SubagentCapabilities',

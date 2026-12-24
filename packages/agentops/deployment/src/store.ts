@@ -75,8 +75,10 @@ export class DeploymentStore {
 
   /**
    * Claim one release lease and create its journal row atomically.
+   * Retrying a failed or rolled-back release with the same release id reuses
+   * its journal row and preserves a compact previous-attempt step.
    * @param input - release identity and initial evidence.
-   * @returns the generated release uid and fencing token.
+   * @returns the release uid and fencing token.
    * @throws DeploymentError when another release owns the instance lease.
    */
   claim(input: {
@@ -91,6 +93,40 @@ export class DeploymentStore {
         throw new DeploymentError('DEPLOYMENT_LEASE_HELD', `deployment ${input.instanceId} already has an active release lease`, {
           action: 'Inspect deployment_status and wait for or explicitly recover the existing lease.',
         })
+      }
+      const existing = this.findByReleaseId(input.instanceId, input.releaseId)
+      if (existing !== null) {
+        if (existing.state !== 'failed' && existing.state !== 'rolled_back') {
+          throw new DeploymentError('DEPLOYMENT_LEASE_HELD', `release ${input.releaseId} for ${input.instanceId} is ${existing.state}`, {
+            action: 'Inspect deployment_status before retrying.',
+          })
+        }
+        const now = new Date().toISOString()
+        const detail = [
+          existing.errorCode,
+          existing.errorMessage,
+          existing.lastConfirmedStep === null ? null : `last-step=${existing.lastConfirmedStep}`,
+        ].filter((value): value is string => value !== null && value !== '').join('; ')
+        const priorStep: DeploymentStep = {
+          name: existing.state === 'rolled_back' ? 'previous-attempt-rolled-back' : 'previous-attempt-failed',
+          status: 'failed',
+          at: existing.finishedAt ?? existing.updatedAt,
+          ...(detail === '' ? {} : { detail }),
+        }
+        const fencingToken = randomUUID()
+        this.#db.prepare(`
+          UPDATE deployment_releases
+          SET state = 'planned', manifest_json = NULL, manifest_digest = NULL,
+              backup_tag = NULL, backup_image_id = NULL, image_id = NULL,
+              last_confirmed_step = NULL, steps_json = ?, error_code = NULL, error_message = NULL,
+              started_at = ?, updated_at = ?, finished_at = NULL
+          WHERE release_uid = ?
+        `).run(JSON.stringify([priorStep]), now, now, existing.releaseUid)
+        this.#db.prepare(`
+          INSERT INTO deployment_leases(instance_id, release_uid, owner_preset, fencing_token, state, acquired_at, heartbeat_at)
+          VALUES (?,?,?,?,?,?,?)
+        `).run(input.instanceId, existing.releaseUid, input.ownerPreset, fencingToken, 'active', now, now)
+        return { releaseUid: existing.releaseUid, fencingToken }
       }
       const now = new Date().toISOString()
       const releaseUid = randomUUID()

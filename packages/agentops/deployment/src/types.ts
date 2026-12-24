@@ -46,6 +46,7 @@ export type DeploymentErrorCode =
   | 'DEPLOYMENT_BUILD_FAILED'
   | 'DEPLOYMENT_LOCAL_ROOT_INVALID'
   | 'DEPLOYMENT_UNSUPPORTED'
+  | 'DEPLOYMENT_INSTANCE_NOT_FOUND'
 
 /** Typed failure with a stable machine identity and optional cause. */
 export class DeploymentError extends Error {
@@ -96,6 +97,8 @@ export interface DeploymentAccessConfig {
 export interface DeploymentArtifactConfig {
   /** Absolute local root containing the bundle. */
   readonly localRoot: string
+  /** Absolute root inside a container when the host path is not mounted there. */
+  readonly containerRoot?: string
   /** Relative bundle root beneath the local root. */
   readonly bundleRoot: string
   readonly updateFiles: readonly string[]
@@ -173,6 +176,8 @@ export interface ArtifactBuildConfig {
   readonly ownerDomain: string
   readonly access: Readonly<{ presets: readonly string[] }>
   readonly localRoot: string
+  /** Absolute root inside a container when the host path is not mounted there. */
+  readonly containerRoot?: string
   readonly cwd: string
   readonly command: readonly string[]
   readonly timeoutMs: number

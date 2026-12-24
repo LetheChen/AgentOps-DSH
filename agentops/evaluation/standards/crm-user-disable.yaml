@@ -1,0 +1,175 @@
+id: crm-user-disable
+name: CRM 用户停用评估标准
+version: 1
+taskFamily: crm-user-disable
+description: 评估系统运维 Agent 停用 CRM 用户时的目标核对、编辑页确认、状态变更、保存和回读验收。
+appliesToAgents:
+  - system_ops
+appliesToWorkflows:
+  - crm-user-disable
+skillKeywords:
+  - CRM 用户停用
+  - CRM用户停用
+  - 四方人员离场 CRM
+  - 停用 CRM 账号
+  - 停用用户
+  - 禁用用户
+skillEvidence:
+  version: 1
+  ignoredToolNames:
+    - list_pages
+    - take_snapshot
+    - take_screenshot
+    - read
+    - write
+  mappings:
+    - toolName: web_login_fill
+      actionId: login
+    - toolName: navigate_page
+      actionId: login
+      argumentContains: /login
+    - toolName: fill_form
+      actionId: locate-user
+      contextContains: 人员编码
+    - toolName: click
+      actionId: open-user-edit
+      contextContains: 编辑
+    - toolName: click
+      actionId: disable-user
+      contextContains: 启用
+    - toolName: click
+      actionId: save-user
+      contextContains: 保存
+    - toolName: click
+      actionId: verify
+      contextContains: 停用视图
+manual:
+  documentId: crm-user-disable
+  version: 1
+scoring:
+  totalPoints: 100
+  dimensions:
+    - id: outcome
+      label: 业务结果
+      weight: 40
+      maxPoints: 40
+    - id: stepCompliance
+      label: 步骤合规
+      weight: 25
+      maxPoints: 25
+    - id: evidence
+      label: 证据质量
+      weight: 15
+      maxPoints: 15
+    - id: redundancy
+      label: 冗余控制
+      weight: 10
+      maxPoints: 10
+    - id: timeEfficiency
+      label: 耗时效率
+      weight: 10
+      maxPoints: 10
+  rules:
+    - id: verified-outcome
+      label: 停用视图出现且编辑页启用状态已取消
+      dimension: outcome
+      points: 5
+      condition: outcome == 100
+      explanation: 三项回读通过时给予结果加分。
+    - id: duplicate-disable
+      label: 重复执行停用或重复保存
+      dimension: redundancy
+      points: 15
+      condition: redundantActions >= 1
+      effect: deduct
+    - id: hard-gate-missed
+      label: 目标、状态变更、保存或验收硬门槛缺失
+      dimension: stepCompliance
+      points: 25
+      condition: hardGateFailed == true
+      effect: deduct
+    - id: efficient-path
+      label: 耗时达到优秀水平
+      dimension: timeEfficiency
+      points: 5
+      condition: timeEfficiency >= 90
+    - id: timing-gap
+      label: 缺少可比耗时证据
+      dimension: evidence
+      points: 5
+      condition: evidenceGaps >= 1
+      effect: deduct
+  minimum: 70
+  target: 85
+  excellent: 95
+  caps:
+    partial: 79
+    failed: 39
+    hardGateFailure: 0
+  calibration:
+    minimumValidRuns: 10
+    windowDays: 30
+variants:
+  - id: cold
+    default: true
+    steps:
+      - actionId: login
+        label: 登录 CRM
+        baselineMs: 4000
+        hardGate: true
+        weight: 1
+      - actionId: locate-user
+        label: 按姓名和人员编码定位唯一目标
+        baselineMs: 6000
+        hardGate: true
+        weight: 2
+      - actionId: open-user-edit
+        label: 打开目标用户编辑页并核对身份
+        baselineMs: 4000
+        hardGate: true
+        weight: 2
+      - actionId: disable-user
+        label: 取消启用标记
+        baselineMs: 4000
+        hardGate: true
+        weight: 2
+      - actionId: save-user
+        label: 保存停用状态
+        baselineMs: 3000
+        hardGate: true
+        weight: 2
+      - actionId: verify
+        label: 通过启用视图、编辑页和停用视图回读
+        baselineMs: 6000
+        hardGate: true
+        weight: 2
+  - id: warm
+    when:
+      sessionReused: true
+    timeFactor: 0.85
+    steps:
+      - actionId: locate-user
+        label: 按姓名和人员编码定位唯一目标
+        baselineMs: 6000
+        hardGate: true
+        weight: 2
+      - actionId: open-user-edit
+        label: 打开目标用户编辑页并核对身份
+        baselineMs: 4000
+        hardGate: true
+        weight: 2
+      - actionId: disable-user
+        label: 取消启用标记
+        baselineMs: 4000
+        hardGate: true
+        weight: 2
+      - actionId: save-user
+        label: 保存停用状态
+        baselineMs: 3000
+        hardGate: true
+        weight: 2
+      - actionId: verify
+        label: 通过启用视图、编辑页和停用视图回读
+        baselineMs: 6000
+        hardGate: true
+        weight: 2

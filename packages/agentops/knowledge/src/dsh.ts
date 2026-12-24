@@ -21,6 +21,7 @@ import { registerKnowledgeRoute, registerLintRoute, registerVaultRoutes, registe
 import { KnowledgeService } from './service.ts'
 import { SqliteKnowledgeRepository } from './sqlite.ts'
 import { WikiService } from './wiki-service.ts'
+import { createKnowledgeRevisionWriter } from './revision.ts'
 import type { CreateWikiDraftInput, WikiPageType, WikiSourceKind } from './wiki.ts'
 
 export const name = 'agentops-knowledge'
@@ -473,6 +474,7 @@ export function apply(ctx: Context, config: KnowledgeConfig = DEFAULT_CONFIG): v
   const repository = new SqliteKnowledgeRepository(dbPath)
   const service = KnowledgeService.open(repository)
   const wiki = new WikiService(service, repository)
+  ctx.provide('knowledgeRevisionWriter', createKnowledgeRevisionWriter(service, repository))
   ctx.inject(['connection'], (connectionCtx) => {
     registerKnowledgeRoute(connectionCtx, service, config.readableSpaces)
     registerVaultRoutes(connectionCtx, service, config.readableSpaces)

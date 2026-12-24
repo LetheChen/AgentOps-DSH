@@ -1,0 +1,19 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write agentops/deployment/README.md
+/build-and-deployment-scripts-for-hosted-projects:
+  en: 22d68beed48bf919
+  zh: a89e644479b4b542
+/build-and-deployment-scripts-for-hosted-projects/script-inventory:
+  en: 65963711fe0dce50
+  zh: cada1e3bebfc4676
+/build-and-deployment-scripts-for-hosted-projects/sudoers-examples:
+  en: 83cf10018c4ff240
+  zh: a31b960ff45427ec
+/build-and-deployment-scripts-for-hosted-projects/deployment-archives:
+  en: 9b5404fbcbe5eed2
+  zh: c8a493fbb836f994
+/build-and-deployment-scripts-for-hosted-projects/build-and-deployment-boundaries:
+  en: 0d7286d221377a37
+  zh: 644a6f168ab5041b

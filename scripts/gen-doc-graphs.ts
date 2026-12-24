@@ -984,6 +984,15 @@ const SERVICE_ROLES: ServiceRole[] = [
     implementations: ['log-collection'],
     note: 'Owns log collection task records, their access-control grants, and the pull runs that fetch remote files.',
   },
+  {
+    key: 'knowledgeRevisionWriter',
+    pkg: 'knowledge',
+    title: 'Knowledge revision writer',
+    mode: 'service',
+    implementations: ['knowledge'],
+    consumers: ['evaluation'],
+    note: 'Appends a reviewed evaluation revision to an existing knowledge document when its expected version still matches, and records the publication in the Wiki operation log.',
+  },
 ]
 
 function generatedHeader(title: string): string[] {

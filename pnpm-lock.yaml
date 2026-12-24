@@ -1327,6 +1327,9 @@ importers:
       '@agentops/dsh-deployment':
         specifier: workspace:*
         version: link:../deployment
+      '@agentops/dsh-evaluation':
+        specifier: workspace:*
+        version: link:../evaluation
       '@agentops/dsh-host':
         specifier: workspace:*
         version: link:../host
@@ -1582,6 +1585,9 @@ importers:
       '@deepseek-ai/dsh-session':
         specifier: workspace:*
         version: link:../../core/session
+      '@deepseek-ai/dsh-session-persistence':
+        specifier: workspace:*
+        version: link:../../session/session-persistence
       '@deepseek-ai/dsh-subagent':
         specifier: workspace:*
         version: link:../../subagent/subagent
@@ -1690,6 +1696,40 @@ importers:
         specifier: ^5.9.2
         version: 5.9.3
 
+  packages/agentops/evaluation:
+    dependencies:
+      '@agentops/dsh-dag':
+        specifier: workspace:*
+        version: link:../dag
+      '@agentops/dsh-knowledge':
+        specifier: workspace:*
+        version: link:../knowledge
+      '@deepseek-ai/dsh-session-query':
+        specifier: workspace:*
+        version: link:../../session-query/session-query
+      '@deepseek-ai/dsh-subagent':
+        specifier: workspace:*
+        version: link:../../subagent/subagent
+      yaml:
+        specifier: ^2.9.0
+        version: 2.9.0
+    devDependencies:
+      '@deepseek-ai/cordis':
+        specifier: workspace:~
+        version: link:../../../vendor/cordis
+      '@deepseek-ai/dsh-client-connection':
+        specifier: workspace:*
+        version: link:../../client/connection
+      '@deepseek-ai/dsh-session':
+        specifier: workspace:*
+        version: link:../../core/session
+      tsx:
+        specifier: ^4.20.6
+        version: 4.23.13
+      typescript:
+        specifier: ^5.9.2
+        version: 5.9.3
+
   packages/agentops/host:
     dependencies:
       '@agentops/dsh-contracts':
@@ -1708,6 +1748,9 @@ importers:
       '@deepseek-ai/cordis':
         specifier: workspace:~
         version: link:../../../vendor/cordis
+      '@deepseek-ai/dsh-agent-preset-registry':
+        specifier: workspace:*
+        version: link:../../preset/agent-preset-registry
       '@deepseek-ai/dsh-api-session-controller':
         specifier: workspace:*
         version: link:../../api/session-controller

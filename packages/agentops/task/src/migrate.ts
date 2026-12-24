@@ -27,7 +27,7 @@ import { SCHEMA_VERSION, createTaskSchema, readUserVersion } from './schema.ts'
 import { TASK_STATUSES } from './status.ts'
 
 /** Detected on-disk shape of the task database. */
-export type SourceShape = 'simplified' | 'legacy-p0' | 'legacy-v1' | 'target' | 'unknown'
+export type SourceShape = 'simplified' | 'legacy-p0' | 'legacy-v1' | 'legacy-v3' | 'target' | 'unknown'
 
 /** Rows copied per table, used to verify a migration. */
 export interface CopiedTable {
@@ -153,6 +153,7 @@ export function detectShape(path: string): SourceShape {
       if (!columns.includes('task_id')) return 'unknown'
       if (version === SCHEMA_VERSION) return 'target'
       if (version === 1) return 'legacy-v1'
+      if (version === 3) return 'legacy-v3'
       return 'unknown'
     }
     if (columns.includes('task_id')) {
@@ -252,7 +253,7 @@ function planSimplified(db: DatabaseSync, path: string): MigrationPlan {
  * @param shape - detected legacy mode.
  * @returns the plan.
  */
-function planLegacy(db: DatabaseSync, path: string, shape: 'legacy-p0' | 'legacy-v1'): MigrationPlan {
+function planLegacy(db: DatabaseSync, path: string, shape: 'legacy-p0' | 'legacy-v1' | 'legacy-v3'): MigrationPlan {
   const allowed = shape === 'legacy-p0' ? new Set<string>(P0_STATUSES) : new Set<string>(TASK_STATUSES)
   const sourceTables = tableNames(db)
   const copied: CopiedTable[] = []
@@ -354,7 +355,9 @@ export function applyMigration(
   try {
     createTaskSchema(staging)
     if (plan.shape === 'simplified') copySimplified(source, staging)
-    else if (plan.shape === 'legacy-p0' || plan.shape === 'legacy-v1') copyLegacy(source, staging, plan.shape, manifest)
+    else if (plan.shape === 'legacy-p0' || plan.shape === 'legacy-v1' || plan.shape === 'legacy-v3') {
+      copyLegacy(source, staging, plan.shape, manifest)
+    }
     else throw new Error(`unsupported migration shape ${plan.shape}`)
   } catch (error) {
     staging.close()
@@ -493,7 +496,7 @@ function copySimplified(source: DatabaseSync, target: DatabaseSync): void {
 function copyLegacy(
   source: DatabaseSync,
   target: DatabaseSync,
-  shape: 'legacy-p0' | 'legacy-v1',
+  shape: 'legacy-p0' | 'legacy-v1' | 'legacy-v3',
   manifest: MigrationManifest,
 ): void {
   const mode = shape === 'legacy-p0' ? 'p0' : 'v1'
@@ -554,10 +557,35 @@ function copyLegacy(
     }
 
     if (sourceTables.has('task_runs')) {
-      for (const run of source.prepare('SELECT * FROM task_runs').all() as Record<string, unknown>[]) {
+      const runs = source.prepare('SELECT * FROM task_runs').all() as Record<string, unknown>[]
+      for (const run of runs) {
         insertMapped(target, 'task_runs', run, {
           overrides: { status: run.status === undefined || run.status === null ? 'unknown' : run.status },
         })
+      }
+      const attemptsByTask = new Map<string, number>()
+      for (const run of runs) {
+        const taskId = String(run.task_id)
+        const attemptNo = (attemptsByTask.get(taskId) ?? 0) + 1
+        attemptsByTask.set(taskId, attemptNo)
+        const linkId = String(run.link_id)
+        const startedAt = typeof run.linked_at === 'string' ? run.linked_at : new Date(0).toISOString()
+        target.prepare(`
+          INSERT INTO task_attempts(
+            attempt_id, task_id, task_run_link_id, root_attempt_id, parent_attempt_id,
+            subject_role, attempt_no, input_digest, session_id, status, started_at, finished_at, created_at)
+          VALUES (?, ?, ?, ?, NULL, 'business_root', ?, 'legacy', ?, 'unknown', ?, ?, ?)
+        `).run(
+          `attempt_legacy_${linkId}`,
+          taskId,
+          linkId,
+          `attempt_legacy_${linkId}`,
+          attemptNo,
+          typeof run.session_id === 'string' ? run.session_id : null,
+          startedAt,
+          startedAt,
+          startedAt,
+        )
       }
     }
 

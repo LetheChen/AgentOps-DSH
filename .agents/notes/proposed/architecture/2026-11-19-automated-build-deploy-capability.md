@@ -88,9 +88,9 @@ Commands are configured argv arrays with an explicit remote exec policy. They ar
 {
   "schemaVersion": 1,
   "instanceId": "eshp-production",
-  "tenantKey": "gsafety",
+  "tenantKey": "example-tenant",
   "ownerDomain": "smart_ops",
-  "sshInstanceId": "int_fb7f38478f7a44e0af7d84acbacb7ba8",
+  "sshInstanceId": "ssh-example-production",
   "access": {
     "presets": ["deploy_operator"],
     "operations": ["plan", "release", "status", "rollback"]

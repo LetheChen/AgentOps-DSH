@@ -25,9 +25,15 @@ kind: "package-reference"
 
 ## 使用方式
 
-根插件挂载一次，`/tools` 插件挂在 `deploy_operator` 与 `build_operator` preset 中。Deployment tools 要求同一 preset 同时绑定 deployment 与 SSH；build tools 只解析 artifact-build instance，不持有生产 SSH 凭证。
+根插件挂载一次，`/tools` 插件挂在 `deploy_operator` 与 `build_operator` preset 中，`/hosting-tools` 只挂在 `hosting_operator`。Deployment tools 要求同一 preset 同时绑定 deployment 与 SSH；build tools 只解析 artifact-build instance，不持有生产 SSH 凭证。
 
 Default release journal：`$DSH_HOME/agentops/deployment.db`。如果组合了 `ctx.jobs`，它只能显示实时进度，不是持久 release record。
+
+`hosting_operator` 负责草案、创建、绑定与校验构建/部署实例。创建时两份实例都以 disabled 落库；`deployment_instance_verify` 执行只读预检，全部步骤通过后才启用。该 operator 不持有发布与回滚工具。
+
+owner-only 的 `POST /api/agentops/deployment/{plan,release,status}` 路由承载页面一键部署，不经过模型轮次。`plan` 返回十分钟有效、绑定实例与 manifest 摘要的一次性令牌；`release` 会重新预检，摘要变化则拒绝，之后调用与 Agent 工具相同的 `DeploymentService`。
+
+发布重试是安全的：同一 manifest 发布失败后重试会复用其 release identity，并记录 `previous-attempt-failed` step；对已 healthy 的同一 manifest 再次发布直接返回已有结果，不会重复上传。大产物先上传到 `.part` 临时文件，校验哈希通过后再替换最终产物。
 
 参考入口位于 `scripts/`：`build-image.ps1` 在 Windows 上同步项目构建上下文、构建镜像并导出归档；`deploy-image.sh` 执行带锁的远端镜像备份、迁移、仅重建应用、健康检查与回滚。artifact-build instance 与 deployment instance 必须使用兼容的 artifact 根，确保 manifest 路径完全一致。
 

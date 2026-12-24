@@ -40,13 +40,11 @@ const LINK_COLOR: Record<string, number> = {
   blocks: 0xf87171,
   related: 0x475569,
   originated_from: 0x5eead4,
-  contains: 0x24566a,
-  tagged: 0xfbbf24,
+  references: 0x7dd3fc,
 }
 
 function linkOpacity(kind: string): number {
-  if (kind === 'contains') return 0.2
-  if (kind === 'tagged') return 0.12
+  if (kind === 'references') return 0.42
   if (kind === 'originated_from') return 0.22
   return 0.24
 }
@@ -88,33 +86,41 @@ function starShaderMaterial(texture: THREE.Texture): THREE.ShaderMaterial {
     },
     vertexShader: `
       uniform float uPixelRatio;
+      uniform float uTime;
       attribute float aSize;
       attribute float aAlpha;
+      attribute float aPulse;
       attribute vec3 aRingColor;
       varying vec3 vColor;
       varying vec3 vRing;
       varying float vAlpha;
+      varying float vPulse;
       void main() {
         vColor = color;
         vRing = aRingColor;
         vAlpha = aAlpha;
+        vPulse = aPulse;
         vec4 mv = modelViewMatrix * vec4(position, 1.0);
         gl_Position = projectionMatrix * mv;
-        gl_PointSize = aSize * (320.0 / max(1.0, -mv.z)) * uPixelRatio;
+        float pulse = 1.0 + aPulse * 0.28 * sin(uTime * 0.004 + position.x * 0.01 + position.z * 0.01);
+        gl_PointSize = aSize * pulse * (320.0 / max(1.0, -mv.z)) * uPixelRatio;
       }
     `,
     fragmentShader: `
       uniform sampler2D uTex;
+      uniform float uTime;
       varying vec3 vColor;
       varying vec3 vRing;
       varying float vAlpha;
+      varying float vPulse;
       void main() {
         vec4 tex = texture2D(uTex, gl_PointCoord);
         vec3 color = vColor;
         float d = distance(gl_PointCoord, vec2(0.5));
         if (d > 0.62 && d < 0.8 && length(vRing) > 0.01) color = vRing;
         float soft = tex.a * (1.0 - smoothstep(0.0, 0.55, d)) * 0.8 + tex.a * 0.25;
-        gl_FragColor = vec4(color, soft * vAlpha * 0.82);
+        float pulse = 1.0 + vPulse * 0.35 * sin(uTime * 0.004);
+        gl_FragColor = vec4(color, soft * vAlpha * 0.82 * pulse);
       }
     `,
     transparent: true,
@@ -133,8 +139,10 @@ function makeLabelSprite(node: NebulaNode, color: string): THREE.Sprite {
   canvas.width = 512
   canvas.height = 96
   const context = canvas.getContext('2d')
+  const role = node.kind === 'knowledge' ? node.starRole ?? 'planet' : null
+  const fontSize = role === 'primary' ? 30 : role === 'star' ? 26 : 24
   if (context !== null) {
-    context.font = `${node.kind === 'domain' ? 30 : 24}px "Segoe UI", sans-serif`
+    context.font = `${fontSize}px "Segoe UI", sans-serif`
     context.textAlign = 'center'
     context.textBaseline = 'middle'
     context.shadowColor = 'rgba(2, 6, 23, 0.95)'
@@ -145,10 +153,11 @@ function makeLabelSprite(node: NebulaNode, color: string): THREE.Sprite {
   }
   const texture = new THREE.CanvasTexture(canvas)
   texture.colorSpace = THREE.SRGBColorSpace
-  const material = new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false, opacity: node.kind === 'domain' ? 0.95 : 0.72 })
+  const opacity = role === 'primary' ? 0.95 : role === 'dark' ? 0.32 : role === 'pulsar' ? 0.92 : 0.72
+  const material = new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false, opacity })
   const sprite = new THREE.Sprite(material)
   sprite.userData = { texture }
-  const scale = node.kind === 'domain' ? 148 : node.kind === 'subdomain' ? 106 : 82
+  const scale = role === 'primary' ? 148 : role === 'star' ? 120 : role === 'pulsar' ? 112 : role === 'planet' ? 98 : role === 'satellite' ? 82 : role === 'dark' ? 68 : 82
   sprite.scale.set(scale, scale * 0.1875, 1)
   sprite.position.set(node.x, node.y + nodeRadius(node) + 22, node.z)
   return sprite
@@ -158,7 +167,7 @@ function makeLabelSprite(node: NebulaNode, color: string): THREE.Sprite {
 function graphFingerprint(graph: MemoryNebula): string {
   const nodes = graph.nodes.map(node => [
     node.id, node.x, node.y, node.z, node.status, node.timestamp,
-    node.title, node.summary, node.tags.join(','), node.importance, node.category, node.kind, node.domainId ?? '', node.subdomain ?? '',
+    node.title, node.summary, node.tags.join(','), node.importance, node.category, node.kind, node.categoryPath ?? '', node.starRole ?? '', node.degree ?? '', node.retrievalCount ?? '',
   ].join('\u001f')).join('\u001e')
   const links = graph.links.map(link => [link.source, link.target, link.kind].join('\u001f')).join('\u001e')
   return `${nodes}\u001d${links}`
@@ -302,7 +311,7 @@ export function MemoryNebulaCanvas({
         worldPosition(target),
       )
       const geometry = new THREE.BufferGeometry().setFromPoints(curve.getPoints(28))
-      const material = link.kind === 'tagged' || link.kind === 'related'
+      const material = link.kind === 'related'
         ? new THREE.LineDashedMaterial({
           color: LINK_COLOR[link.kind] ?? 0x475569,
           transparent: true,
@@ -326,6 +335,7 @@ export function MemoryNebulaCanvas({
     const colors = new Float32Array(visible.length * 3)
     const sizes = new Float32Array(visible.length)
     const alphas = new Float32Array(visible.length)
+    const pulses = new Float32Array(visible.length)
     const rings = new Float32Array(visible.length * 3)
     const ringColor = new THREE.Color()
     visible.forEach((node, index) => {
@@ -336,8 +346,9 @@ export function MemoryNebulaCanvas({
       colors[index * 3] = color.r
       colors[index * 3 + 1] = color.g
       colors[index * 3 + 2] = color.b
-      sizes[index] = nodeRadius(node) * (node.kind === 'domain' ? 1.85 : node.kind === 'subdomain' ? 1.55 : 1.2)
+      sizes[index] = nodeRadius(node) * 1.2
       alphas[index] = alphaFor(node)
+      pulses[index] = node.starRole === 'pulsar' ? 1 : 0
       ringColor.setHex(RING_COLOR[node.status] ?? 0x000000)
       rings[index * 3] = ringColor.r
       rings[index * 3 + 1] = ringColor.g
@@ -348,6 +359,7 @@ export function MemoryNebulaCanvas({
     starGeometry.setAttribute('color', new THREE.BufferAttribute(colors, 3))
     starGeometry.setAttribute('aSize', new THREE.BufferAttribute(sizes, 1))
     starGeometry.setAttribute('aAlpha', new THREE.BufferAttribute(alphas, 1))
+    starGeometry.setAttribute('aPulse', new THREE.BufferAttribute(pulses, 1))
     starGeometry.setAttribute('aRingColor', new THREE.BufferAttribute(rings, 3))
     const starMaterial = starShaderMaterial(glow)
     const stars = new THREE.Points(starGeometry, starMaterial)
@@ -355,7 +367,7 @@ export function MemoryNebulaCanvas({
     group.add(stars)
 
     visible
-      .filter(node => node.kind !== 'task' && node.kind !== 'memory')
+      .filter(node => node.kind === 'knowledge')
       .forEach((node) => { group.add(makeLabelSprite(node, nodeColor(node))) })
 
     // --- orbit camera ---
@@ -465,7 +477,7 @@ export function MemoryNebulaCanvas({
       applyCamera()
       const timeUniform = starMaterial.uniforms.uTime
       const alphaUniform = starMaterial.uniforms.uAlphaScale
-      if (timeUniform !== undefined) timeUniform.value = time
+      if (timeUniform !== undefined) timeUniform.value = reduced ? 0 : time
       if (alphaUniform !== undefined) alphaUniform.value = opacityRef.current
       const search = searchRef.current
       if (focusRef.current !== focusApplied || search !== searchApplied) {

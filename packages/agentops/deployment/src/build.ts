@@ -10,7 +10,7 @@ import { dirname } from 'node:path'
 import type { CapabilityStore } from '@agentops/dsh-capability'
 
 import { parseArtifactBuildConfig, resolveContained } from './config.ts'
-import type { LocalCommandRunner } from './local-runner.ts'
+import type { LocalCommandOutput, LocalCommandRunner } from './local-runner.ts'
 import { DeploymentError, type ArtifactBuildConfig, type ReleaseArtifactFile, type ReleaseManifest } from './types.ts'
 
 /** Result returned by `artifact_build`. */
@@ -28,6 +28,8 @@ export interface ArtifactBuildRequest {
   readonly agentPreset: string
   readonly instanceId: string
   readonly signal?: AbortSignal
+  /** Receives decoded build output chunks as the command runs. */
+  readonly onOutput?: (chunk: LocalCommandOutput) => void
 }
 
 /** Build outputs from one configured local root. */
@@ -55,8 +57,9 @@ export class ArtifactBuildService {
     if (!config.access.presets.includes(request.agentPreset)) {
       throw new DeploymentError('DEPLOYMENT_ACCESS_DENIED', `preset ${request.agentPreset} is not allowed to build ${config.instanceId}`)
     }
-    const cwd = resolveContained(config.localRoot, config.cwd)
-    const result = await this.#runner.run(config.command, cwd, config.timeoutMs, request.signal)
+    const root = await resolveBuildRoot(config)
+    const cwd = resolveContained(root, config.cwd)
+    const result = await this.#runner.run(config.command, cwd, config.timeoutMs, request.signal, request.onOutput)
     if (result.timedOut) {
       throw new DeploymentError('DEPLOYMENT_TIMEOUT', `build command timed out after ${config.timeoutMs}ms`, {
         action: 'Inspect the build command and retry after it can finish within the configured timeout.',
@@ -71,7 +74,7 @@ export class ArtifactBuildService {
     const releaseId = buildReleaseId(git.sha)
     const files: ReleaseArtifactFile[] = []
     for (const relative of config.outputs) {
-      const path = resolveContained(config.localRoot, relative)
+      const path = resolveContained(root, relative)
       const info = await stat(path).catch((error: unknown) => {
         throw new DeploymentError('DEPLOYMENT_ARTIFACT_INVALID', `build output ${relative} is missing`, {
           cause: error,
@@ -93,8 +96,8 @@ export class ArtifactBuildService {
     }
     const manifestBytes = Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`, 'utf8')
     const digest = createHash('sha256').update(manifestBytes).digest('hex')
-    const manifestPath = resolveContained(config.localRoot, config.manifest)
-    const digestPath = resolveContained(config.localRoot, config.manifestDigest)
+    const manifestPath = resolveContained(root, config.manifest)
+    const digestPath = resolveContained(root, config.manifestDigest)
     await mkdir(dirname(manifestPath), { recursive: true })
     await mkdir(dirname(digestPath), { recursive: true })
     await writeFile(manifestPath, manifestBytes)
@@ -131,4 +134,13 @@ function buildReleaseId(gitSha: string | null): string {
   const stamp = new Date().toISOString().replace(/[-:TZ.]/g, '').slice(0, 14)
   const suffix = gitSha?.slice(0, 8) ?? randomUUID().replaceAll('-', '').slice(0, 8)
   return `build-${stamp}-${suffix}`
+}
+
+/** Prefer a readable container root over a host-only path. */
+async function resolveBuildRoot(config: ArtifactBuildConfig): Promise<string> {
+  if (config.containerRoot !== undefined) {
+    const readable = await stat(config.containerRoot).then(info => info.isDirectory()).catch(() => false)
+    if (readable) return config.containerRoot
+  }
+  return config.localRoot
 }

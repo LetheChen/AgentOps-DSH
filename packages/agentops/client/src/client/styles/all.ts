@@ -26,6 +26,7 @@ import memoryNebula from './memory-nebula.css?inline'
 import pageShell from './page-shell.css?inline'
 import pages from './pages.css?inline'
 import runLog from './run-log.css?inline'
+import evaluation from './evaluation.css?inline'
 
 const SHEETS: Record<string, string> = {
   'agentops/base': base,
@@ -47,6 +48,7 @@ const SHEETS: Record<string, string> = {
   'agentops/page-shell': pageShell,
   'agentops/pages': pages,
   'agentops/run-log': runLog,
+  'agentops/evaluation': evaluation,
 }
 
 /**

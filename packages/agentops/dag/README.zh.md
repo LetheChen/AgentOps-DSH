@@ -42,6 +42,12 @@ kind: "package-reference"
 
 `dag_run` 记录所属 Agent、执行会话与每个节点的业务角色。运行行在首个节点结算前写入，并在每次结算时更新，因此监控能看到实时进度而非只有终态快照。`list_runs` 读取该记录，调度方据此确认工作流确实启动过，而不是从回复里推断。
 
+### 执行尝试与来源 outbox
+
+运行数据库把 `DAG_RUN_SCHEMA_VERSION = 1` 写入 `PRAGMA user_version`。打开 v0 数据库时保留其运行与节点，增加不可变 attempt、attempt 节点快照、节点 attempt 与 outbox 表，然后提交版本。未来版本会被拒绝，而不是部分打开。
+
+`beginRun` 创建一个不可变 `ExecutionAttempt`；重跑创建下一次尝试并记录父级与根级谱系，而不是擦除先前尝试。带该尝试的终态 `save` 会在同一事务中保存该尝试的节点快照、更新证据摘要并插入 `execution.settled` 来源 outbox 行。节点激活记录持久子 Session、`throughSeq`、持久化 revision、输出摘要，以及用单调时钟测量的 activation/work/durability/teardown 阶段跨度。缺少持久子证据时尝试变为 `history_degraded`，并发出 `execution.degraded`。
+
 ### 工作流编辑路由
 
 | 路由 | 行为 |
@@ -103,7 +109,7 @@ YAML 加载器会保留 `name`、`agent`、`business_role`、`harness` 与 `mode
 |---|---|
 | `src/validate.ts` | 结构校验、环检测与分层计算 |
 | `src/engine.ts` | 分层调度、逐节点 subagent 运行与取消 |
-| `src/run-store.ts` | 运行与节点持久化、筛选分页与完整运行记录 |
+| `src/run-store.ts` | 可变实时进度、不可变 attempt、节点快照、子 Session 证据、筛选分页与 outbox 租约 |
 | `src/activity.ts` | 生成确定性的泳道、节点、两类边与生命周期事件协作投影 |
 | `src/runs.ts` | 分页运行历史与运行详情路由 |
 | `src/load.ts` | YAML 读取与归一 |
@@ -145,7 +151,7 @@ YAML 加载器会保留 `name`、`agent`、`business_role`、`harness` 与 `mode
 - **进程崩溃可能让运行停留在 `running`** — 当前没有可靠的原子转换到 `running`，因此在修复持久化状态前，后续重跑都会返回 `run_running`。
 - **重跑读取当前 YAML** — 运行存储不保存 workflow revision，因此无法重建已删除或已修改的定义，重跑会使用磁盘上的当前文件。
 - **重跑受理不等于完成** — 成功的路由或工具响应只表示重跑指令已入队或已由该工具调用执行，不表示下游工作已经完成。
-- **协作投影没有 handoff 与对话历史** — 运行存储既没有 handoff 事件，也没有运行到 Session 的关联，因此 `handoffs` 为空，时间线不包含聊天消息。
+- **协作投影没有 handoff 与对话历史** — 运行存储已有节点子 Session 标识，但没有 handoff 事件或聊天记录，因此 `handoffs` 为空，时间线不包含消息。
 - **协作投影读取当前定义** — 运行存储不保存一次运行实际使用的 workflow revision，单靠运行记录无法重建已删除或已修改的文件。
 
 <a id="dev-note"></a>

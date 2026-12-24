@@ -10,18 +10,40 @@
  */
 
 import { spawn } from 'node:child_process'
-import { existsSync, mkdirSync, symlinkSync } from 'node:fs'
-import { homedir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { appendFileSync, existsSync, lstatSync, mkdirSync, readlinkSync, rmSync, symlinkSync } from 'node:fs'
+import { homedir, networkInterfaces } from 'node:os'
+import { dirname, join, resolve } from 'node:path'
 
 import { seedAgentOps } from './seed-agentops.mjs'
 
 const dshHome = process.env.DSH_HOME ?? join(homedir(), '.dsh')
+const logFile = process.env.AGENTOPS_LOG_FILE?.trim() || join(dshHome, 'logs', 'agentops-dsh.log')
+const logDir = dirname(logFile)
 const profileDir = join(dshHome, 'profiles', 'web')
 const packagesDir = resolve('/app/packages/agentops')
 const linkRoot = join(profileDir, 'node_modules', '@agentops')
 
-const PACKAGES = ['browser', 'host', 'knowledge', 'dag', 'task', 'vault', 'capability', 'channel-gateway',
+/** Select the concrete container address DSH may bind without exposing a wildcard. */
+function bindHost() {
+  const configured = process.env.AGENTOPS_BIND_HOST?.trim()
+  if (configured !== undefined && configured !== '') return configured
+  for (const addresses of Object.values(networkInterfaces())) {
+    for (const address of addresses ?? []) {
+      if (address.family === 'IPv4' && !address.internal) return address.address
+    }
+  }
+  return '127.0.0.1'
+}
+
+/** Admit explicit public authorities without granting wildcard host access. */
+function trustedHostArgs() {
+  const value = process.env.AGENTOPS_TRUSTED_HOSTS?.trim()
+  if (value === undefined || value === '') return []
+  const hosts = value.split(',').map(host => host.trim()).filter(host => host !== '')
+  return hosts.flatMap(host => ['--trusted-host', host])
+}
+
+const PACKAGES = ['browser', 'host', 'knowledge', 'dag', 'task', 'evaluation', 'vault', 'capability', 'channel-gateway',
   'log-collection',
   'deployment',
   'ui-capability',
@@ -34,13 +56,25 @@ const PACKAGES = ['browser', 'host', 'knowledge', 'dag', 'task', 'vault', 'capab
 
 function run(command, args, options = {}) {
   return new Promise((resolvePromise, reject) => {
-    const child = spawn(command, args, { stdio: 'inherit', ...options })
+    const stdio = options.stdio ?? ['inherit', 'pipe', 'pipe']
+    const child = spawn(command, args, { ...options, stdio })
+    if (stdio !== 'ignore') {
+      child.stdout?.on('data', chunk => {
+        appendFileSync(logFile, chunk)
+        process.stdout.write(chunk)
+      })
+      child.stderr?.on('data', chunk => {
+        appendFileSync(logFile, chunk)
+        process.stderr.write(chunk)
+      })
+    }
     child.on('exit', code => code === 0 ? resolvePromise() : reject(new Error(`${command} exited ${code}`)))
     child.on('error', reject)
   })
 }
 
 async function main() {
+  mkdirSync(logDir, { recursive: true })
   // 1) Let DSH create a complete profile first; an empty directory would be invalid.
   await run('pnpm', ['dsh', '--profile', 'web', '--dump-config'], { stdio: 'ignore' }).catch(() => {
     // dump-config can fail without printing anything harmful; the real boot below is authoritative.
@@ -51,7 +85,16 @@ async function main() {
   for (const name of PACKAGES) {
     const target = join(packagesDir, name)
     const link = join(linkRoot, `dsh-${name}`)
-    if (!existsSync(target) || existsSync(link)) continue
+    if (!existsSync(target)) continue
+    const existing = lstatSync(link, { throwIfNoEntry: false })
+    if (existing !== undefined) {
+      // A profile copied from another checkout carries a real directory, not a
+      // link. Resolve it to this image's package so the runtime never boots an
+      // older copy of the same package name.
+      const linkedTarget = existing.isSymbolicLink() ? readlinkSync(link) : ''
+      if (linkedTarget === target) continue
+      rmSync(link, { recursive: true, force: true })
+    }
     symlinkSync(target, link, 'dir')
   }
 
@@ -61,10 +104,14 @@ async function main() {
 
   // 4) Start the host with both deployment rows and generated Agent presets.
   await run('pnpm', [
-    'dsh', 'web', '--port', '3080', '--no-open',
+    'dsh', '--profile', 'web',
     '--patch', '/etc/agentops/agentops.patch.yml',
     '--patch', '/app/packages/agentops/browser/cordis.patch.yml',
     '--patch', '/app/packages/agentops/bundle/presets/agents.generated.patch.yml',
+    '--patch', '/app/packages/agentops/bundle/cordis.patch.yml',
+    '--host', bindHost(), '--port', '3080',
+    ...trustedHostArgs(),
+    '--no-open',
   ])
 }
 

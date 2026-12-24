@@ -1,0 +1,12 @@
+# /etc/sudoers.d/agentops-ai-agent-platform
+# inspur 的非交互发布权限：只放行 AI Agent Platform 受控脚本和部署服务需要的固定命令。
+# 不要放行 `docker load -i *` / `docker compose *` / `docker tag *`：
+# 这些通配等价于 root 任意文件写或任意容器操作。
+Cmnd_Alias AGENTOPS_AIP_DEPLOY = \
+  /usr/bin/sha256sum /opt/AI_Agent_Platform/platform-deploy.sh, \
+  /opt/AI_Agent_Platform/platform-deploy.sh *, \
+  /usr/local/bin/docker compose version, \
+  /usr/local/bin/docker inspect --format {{.Image}} ai-agent-platform, \
+  /usr/local/bin/docker tag sha256:* ai-agent-platform:backup-*
+
+inspur ALL=(root) NOPASSWD: AGENTOPS_AIP_DEPLOY

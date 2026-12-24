@@ -50,10 +50,12 @@ import {
 import { loadAgentRunStats, type AgentRunStats } from './agent-run-stats.js'
 import {
   addKnowledgeBase,
+  addRequiredSkill,
   agentRecordToDraft,
   draftToAgentRecord,
   emptyAgentDraft,
   removeKnowledgeBase,
+  removeRequiredSkill,
   setToolPolicy,
   toolPolicyFor,
   validateAgentDraft,
@@ -225,6 +227,7 @@ export function AgentsEditor({
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [newTool, setNewTool] = useState('')
   const [newKnowledge, setNewKnowledge] = useState('')
+  const [newRequiredSkill, setNewRequiredSkill] = useState('')
   const [modelCatalogEntry, setModelCatalogEntry] = useState<{
     readonly version: number
     readonly value: AgentModelCatalog
@@ -387,6 +390,13 @@ export function AgentsEditor({
     setNewKnowledge('')
   }
 
+  const addRequiredSkillDraft = (): void => {
+    const id = newRequiredSkill.trim()
+    if (id === '') return
+    mutateDraft(current => addRequiredSkill(current, id))
+    setNewRequiredSkill('')
+  }
+
   const addOutput = (): void => {
     const key = `output:${String(++nextOutputKey.current)}`
     mutateDraft(current => ({
@@ -520,6 +530,7 @@ export function AgentsEditor({
   }
   const toolIssues = issueCopies(t, issues, 'tools')
   const knowledgeIssues = issueCopies(t, issues, 'knowledgeBases')
+  const requiredSkillIssues = issueCopies(t, issues, 'requiredSkills')
   const runtimeIssues = {
     timeoutSeconds: issueCopies(t, issues, 'timeoutSeconds'),
     maxConcurrentRuns: issueCopies(t, issues, 'maxConcurrentRuns'),
@@ -1167,6 +1178,54 @@ export function AgentsEditor({
                       disabled={pending !== null}
                       icon={<IconTrashOutlineRegular />}
                       onClick={() => { mutateDraft(current => removeKnowledgeBase(current, knowledgeBase)) }}
+                    />
+                  </li>
+                ))}
+              </ul>
+            )}
+
+          <div className="agx-field">
+            <label htmlFor="agent-editor-required-skills">{t('field.requiredSkills')}</label>
+            <div className="agx-inline-add">
+              <Input
+                id="agent-editor-required-skills"
+                value={newRequiredSkill}
+                disabled={pending !== null}
+                placeholder={t('placeholder.requiredSkill')}
+                onChange={(event) => { setNewRequiredSkill(event.target.value) }}
+                onKeyDown={(event: KeyboardEvent<HTMLInputElement>) => {
+                  if (event.key !== 'Enter') return
+                  event.preventDefault()
+                  addRequiredSkillDraft()
+                }}
+              />
+              <Button
+                variant="outline"
+                icon={<IconPlusOutlineRegular />}
+                disabled={pending !== null || newRequiredSkill.trim() === ''}
+                onClick={addRequiredSkillDraft}
+              >
+                {t('requiredSkill.add')}
+              </Button>
+            </div>
+            <p className="agx-helper">{t('helper.requiredSkills')}</p>
+            <FieldIssues copies={requiredSkillIssues} />
+          </div>
+          {draft.requiredSkills.length === 0
+            ? <p className="agx-empty">{t('requiredSkill.empty')}</p>
+            : (
+              <ul className="agx-chip-list">
+                {draft.requiredSkills.map(skill => (
+                  <li key={skill} className="agx-chip">
+                    <code className="agx-mono">{skill}</code>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="agx-icon-button"
+                      aria-label={t('requiredSkill.removeAria', { name: skill })}
+                      disabled={pending !== null}
+                      icon={<IconTrashOutlineRegular />}
+                      onClick={() => { mutateDraft(current => removeRequiredSkill(current, skill)) }}
                     />
                   </li>
                 ))}

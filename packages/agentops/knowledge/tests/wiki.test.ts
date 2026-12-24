@@ -21,7 +21,7 @@ function withRepo(run: (repo: SqliteKnowledgeRepository, service: KnowledgeServi
     const spaces = [
       ['finance', '财务制度'],
       ['hr', '人事政策'],
-      ['ops', '运维手册'],
+      ['ops', '运维管理'],
       ['office_docs', '办公协作'],
       ['project_analysis', '项目分析报告'],
       ['technical_docs', '技术文档'],
@@ -174,6 +174,18 @@ void test('category suggestions cover built-in domains and publication preserves
       sourceKind: 'manual',
       targetSpaceId: 'learning',
     }), '课程/学习笔记')
+    assert.equal(suggestWikiCategory({
+      title: 'AgentOps-DSH 项目部署档案',
+      content: '记录生产托管目录、镜像摘要与发布记录。',
+      sourceKind: 'manual',
+      targetSpaceId: 'ops',
+    }), '项目部署档案')
+    assert.equal(suggestWikiCategory({
+      title: '值班与告警处理规范',
+      content: '发布窗口、告警分级与恢复流程。',
+      sourceKind: 'manual',
+      targetSpaceId: 'ops',
+    }), '系统运维手册')
 
     const draft = wiki.createDraft({
       title: '审批通过率口径',

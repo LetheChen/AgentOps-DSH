@@ -25,6 +25,7 @@ import { TOOL_NAMES as TASK_V1_TOOLS } from '@agentops/dsh-task/tools-v1'
 import { TOOL_NAMES as SECURITY_TOOLS } from '@agentops/dsh-security/tools'
 import { TOOL_NAMES as LOG_COLLECTION_TOOLS } from '../../packages/agentops/log-collection/src/tools-plugin.ts'
 import { TOOL_NAMES as DEPLOYMENT_TOOLS } from '../../packages/agentops/deployment/src/tools-plugin.ts'
+import { HOSTING_TOOL_NAMES } from '../../packages/agentops/deployment/src/hosting-tools.ts'
 import { TOOL_NAMES as DAG_TOOLS } from '@agentops/dsh-dag/tools'
 import { TOOL_NAMES as CAPABILITY_NOTIFY_TOOLS } from '@agentops/dsh-capability/tools'
 import { TOOL_NAMES as OA_TOOLS } from '@agentops/dsh-capability/oa-tools'
@@ -40,6 +41,7 @@ export const KNOWN_TOOLS: Readonly<Record<string, readonly string[]>> = {
   '@agentops/dsh-security/tools': SECURITY_TOOLS,
   '@agentops/dsh-log-collection/tools': LOG_COLLECTION_TOOLS,
   '@agentops/dsh-deployment/tools': DEPLOYMENT_TOOLS,
+  '@agentops/dsh-deployment/hosting-tools': HOSTING_TOOL_NAMES,
   '@agentops/dsh-dag/tools': DAG_TOOLS,
   '@agentops/dsh-capability/tools': CAPABILITY_NOTIFY_TOOLS,
   '@agentops/dsh-capability/oa-tools': OA_TOOLS,
@@ -85,6 +87,7 @@ export interface AgentYaml {
   /** False 表示该 Agent 需要持续交互，不进入 manager 的 subagent 委派目录；缺省 true。 */
   delegable?: boolean
   knowledge_bases?: string[]
+  required_skills?: string[]
   timeout_seconds?: number
   max_concurrent_runs?: number
   cost_limit_per_run?: number | null
@@ -101,10 +104,11 @@ const PLUGIN_LABEL: Record<string, string> = {
   '@agentops/dsh-host/tools': 'host-tools',
   '@agentops/dsh-knowledge/tools': 'knowledge-tools',
   '@agentops/dsh-db/tools': 'db-tools',
-  '@agentops/dsh-task/tools': 'task-tools',
+  '@agentops/dsh-task/tools-v1': 'task-tools',
   '@agentops/dsh-security/tools': 'security-tools',
   '@agentops/dsh-dag/tools': 'dag-tools',
   '@agentops/dsh-deployment/tools': 'deployment-tools',
+  '@agentops/dsh-deployment/hosting-tools': 'hosting-tools',
   '@agentops/dsh-capability/feishu-tools': 'feishu-docs-tools',
   '@deepseek-ai/dsh-tool-fs': 'fs-tools',
   '@deepseek-ai/dsh-tool-pwsh': 'pwsh-tool',
@@ -125,7 +129,7 @@ function renderPluginConfig(
   if (plugin === '@agentops/dsh-log-collection/tools') {
     return { tenantKey: 'default', agentPreset: agentPresetId, only: tools }
   }
-  if (plugin === '@agentops/dsh-deployment/tools') {
+  if (plugin === '@agentops/dsh-deployment/tools' || plugin === '@agentops/dsh-deployment/hosting-tools') {
     return { agentPreset: agentPresetId, only: tools }
   }
   if (plugin === '@agentops/dsh-capability/tools') {
@@ -291,6 +295,11 @@ export function buildPreset(
       })
     }
     const config = renderPluginConfig(plugin, tools, spaces, delegable, agent.agent_id)
+    if (plugin === '@agentops/dsh-host/tools' && config !== undefined) {
+      config.agentDir = { __js: "dshHomePath('agentops', 'agents')" }
+      config.skillsDir = { __js: "dshHomePath('agentops', 'skills')" }
+      config.disabledSkillsFile = { __js: "dshHomePath('agentops', 'skills-disabled.json')" }
+    }
     rows.push(config === undefined
       ? { id: PLUGIN_LABEL[plugin] ?? plugin, name: plugin }
       : { id: PLUGIN_LABEL[plugin] ?? plugin, name: plugin, config })
@@ -347,7 +356,8 @@ export function renderPatch(presets: GeneratedPreset[], base: { agents: AgentYam
     if (agent?.display_name !== undefined) lines.push(`        name: ${JSON.stringify(agent.display_name)}`)
     if (agent?.description !== undefined) lines.push(`        description: ${JSON.stringify(agent.description)}`)
     lines.push(`        order: ${120 + 10 * index}`)
-    if (agent?.hidden ?? agent.agent_id !== 'manager') lines.push('        hidden: true')
+    const hidden = agent?.hidden ?? agent?.agent_id !== 'manager'
+    if (hidden) lines.push('        hidden: true')
     lines.push('        plugins:')
     for (const row of preset.rows) {
       lines.push(`          - id: '${row.id}'`)
