@@ -1,0 +1,13 @@
+# /etc/sudoers.d/agentops-eshp
+# inspur 的非交互发布权限：只放行 ESHP 受控脚本与部署服务需要的固定命令。
+# 不要放行 `docker load -i *` / `docker compose *` / `docker tag *`：
+# 这些通配等价于 root 任意文件写或任意容器操作。
+Cmnd_Alias AGENTOPS_ESHP_DEPLOY = \
+  /usr/bin/true, \
+  /usr/local/bin/docker compose version, \
+  /usr/local/bin/docker inspect --format {{.Image}} eshp, \
+  /usr/local/bin/docker tag sha256\:* eshp\:backup-\*, \
+  /usr/bin/sha256sum /opt/ESHP/deploy-image.sh, \
+  /opt/ESHP/deploy-image.sh *
+
+inspur ALL=(root) NOPASSWD: AGENTOPS_ESHP_DEPLOY

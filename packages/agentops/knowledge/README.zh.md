@@ -24,7 +24,7 @@ kind: "package-reference"
 <a id="use-this-package"></a>
 ## 使用此包
 
-用于文档检索与 LLM Wiki 维护。人工维护的空间内容继续放在 [`../knowledge-base/`](../knowledge-base/GUIDE.md)，其中定义十个宏观知识域。财务、人事、运维、项目分析和待复核保持平面结构，其余领域使用稳定的文档类型分类。没有显式目标域的草稿会自动路由，无法判断的材料进入待复核。发布草稿会把 Markdown 写入选中的空间，`knowledge_search`、智能问数 Agent 和记忆星云随后读取同一份版本化材料。Agent 可以检索知识；在 preset 授权时，还可以查询已维护的分类、创建经过检查的 Wiki 草稿、重新运行检查，并把可发布草稿发布到已有空间和分类目录；Agent 不创建顶级知识域。挂载的 `knowledgeRevisionWriter` 只在期望版本仍匹配时把经审核的评估修订追加到现有文档，并把发布记录写入 Wiki 操作日志。
+用于文档检索与 LLM Wiki 维护。人工维护的空间内容继续放在 [`../knowledge-base/`](../knowledge-base/GUIDE.md)，其中定义十个宏观知识域。财务、人事、项目分析和待复核保持平面结构；运维管理使用 `系统运维手册` 与 `项目部署档案`，其余领域使用稳定的文档类型分类。没有显式目标域的草稿会自动路由，无法判断的材料进入待复核。发布草稿会把 Markdown 写入选中的空间，`knowledge_search`、智能问数 Agent 和记忆星云随后读取同一份版本化材料。Agent 可以检索知识；在 preset 授权时，还可以查询已维护的分类、创建经过检查的 Wiki 草稿、重新运行检查，并把可发布草稿发布到已有空间和分类目录；Agent 不创建顶级知识域。挂载的 `knowledgeRevisionWriter` 只在期望版本仍匹配时把经审核的评估修订追加到现有文档，并把发布记录写入 Wiki 操作日志。
 
 -----
 

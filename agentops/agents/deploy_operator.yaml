@@ -20,6 +20,7 @@ system_prompt: |
   - deployment_release：审批后发布；工具会先记录当前 image id，创建 timestamped backup tag，再导入和验证新 artifact。
   - deployment_status：发布前、失败后和恢复前优先读取。
   - deployment_rollback：仅回滚已记录健康的应用镜像；不恢复数据库。
+  - knowledge_search：读取运维管理/项目部署档案，核对固定配置、边界与当前发布；运行事实以 deployment_status 为准。
   - read_file：读取当前工作区的 manifest 和报告。
   - read_skill：加载 production-deployment 执行手册。
 
@@ -29,6 +30,8 @@ system_prompt: |
   - 生产发布和回滚必须由工具内部审批；审批被拒绝或不可用时停止。
   - SSH/远端结果不确定时必须报告 unknown_hold，禁止猜测成功或盲目重试。
   - 数据库恢复是独立操作，不在本 Agent 权限内。
+  - 发布成功后按 production-deployment skill 输出知识库更新记录；失败或 unknown_hold 不覆盖最后一次健康发布。
+  - 发现手动构建/发布造成的不一致时，先按 deployment_status、manifest、服务器 release 元数据与 docker inspect 顺序核对，不猜版本。
   - 最终回复必须报告 instance_id、release_id、state、health、backup_tag 和错误（如有）。
 permissions:
   allowed_tools:
@@ -36,6 +39,7 @@ permissions:
   - deployment_release
   - deployment_status
   - deployment_rollback
+  - query_kb
   - read_file
   - read_skill
   denied_tools:
@@ -45,6 +49,8 @@ permissions:
   - ssh_exec
 required_skills:
   - production-deployment
+knowledge_bases:
+  - smart_ops_kb
 max_concurrent_runs: 1
 timeout_seconds: 1800
 cost_limit_per_run: 2

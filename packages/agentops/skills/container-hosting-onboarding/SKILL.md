@@ -1,13 +1,13 @@
 ---
 name: container-hosting-onboarding
-description: 把新项目接入 AgentOps 容器化托管时使用：识别项目形态、选择容器化方案、生成构建与部署实例草案、准备发布脚本契约、校验并落库托管实例。用于“新项目容器化托管 / 接入一键部署 / 初始化部署实例”等任务。
+description: 把新项目接入 AgentOps 容器化托管时使用：识别项目形态、选择容器化方案、生成构建与部署实例草案、准备发布脚本、生成项目部署档案、校验并落库托管实例。用于“新项目容器化托管 / 接入一键部署 / 初始化部署实例”等任务。
 ---
 
 # 容器化托管接入
 
 本 skill 负责**初始化托管实例**，不负责日常发布。日常发布由 `production-deployment` 负责。
 
-先检索知识库：`knowledge_search`，空间 `ops`，关键词 `容器化托管`、`部署脚本契约`、`发布清单`、`健康检查与回滚`。规则细节在知识库，不在本文件里重复。
+先检索知识库：`knowledge_search`，空间 `ops`（`运维管理`），关键词 `容器化托管`、`部署脚本契约`、`发布清单`、`健康检查与回滚`、`项目部署档案维护规范`。规则细节在知识库，不在本文件里重复。
 
 ## 铁律
 
@@ -18,6 +18,7 @@ description: 把新项目接入 AgentOps 容器化托管时使用：识别项目
 5. sudo 只放行脚本哈希校验与受控脚本入口，禁止 `docker load -i *`、`docker tag *`、`docker compose *` 通配。
 6. 构建产物必须走 release manifest；`latest` 不是回滚身份。
 7. 导出镜像前先打目标 `latest` 标签，再 `docker save`；否则远端导入后 `latest` 不更新。
+8. 真实生产资料不得写入公开主仓库。项目部署档案放在 `packages/agentops/knowledge-base/运维管理/项目部署档案/`，由私有知识库仓库 `AgentOps-Knowledge-Base` 维护。
 
 ## 阶段一：识别项目
 
@@ -44,14 +45,15 @@ description: 把新项目接入 AgentOps 容器化托管时使用：识别项目
 - 数据卷清单与备份目录。
 - 回滚边界（应用镜像回滚是否足够）。
 
-## 阶段三：准备构建与发布入口
+## 阶段三：准备构建、发布入口与部署档案
 
-产出或校验四件东西：
+产出或校验五件东西：
 
-1. 构建入口：能产出确定性 artifact。
-2. release manifest 生成：字段与摘要规则见知识库。
-3. 发布脚本：参数、顺序、失败语义、元数据写入。
-4. 回滚入口：只回滚应用镜像。
+1. 构建脚本：放在 `agentops/deployment/scripts/build-<project>.ps1`，只负责确定性 artifact 与镜像导出。
+2. release manifest 生成：由 `artifact_build` 写入，字段与摘要规则见知识库。
+3. 发布脚本：放在 `agentops/deployment/scripts/deploy-<project>.sh`，与服务器脚本逐字节一致，记录路径、版本和 SHA-256。
+4. sudoers 示例：放在 `agentops/deployment/sudoers-<project>.example`，只放行受控脚本和固定 docker 命令。
+5. 部署档案：按 `项目部署档案维护规范` 在 `运维管理/项目部署档案/<项目>.md` 记录固定信息与当前发布，档案不进入公开主仓库。
 
 若项目已有脚本，先审查再复用；不要为了统一而重写可用脚本。
 
@@ -71,6 +73,7 @@ description: 把新项目接入 AgentOps 容器化托管时使用：识别项目
 3. 调用 `deployment_instance_verify` 执行只读预检。
 4. 预检全部通过后启用实例。
 5. 首次部署另行审批，不在本流程内自动执行。
+6. 把实例 id、脚本版本/SHA-256 与部署档案路径写入项目部署档案，并同步本机知识库；私有档案同步到 `AgentOps-Knowledge-Base`。
 
 ## 输出
 
@@ -79,5 +82,7 @@ description: 把新项目接入 AgentOps 容器化托管时使用：识别项目
 - 项目事实表摘要
 - 选择的容器化方案与理由
 - 生成的实例 id 与状态
+- 构建脚本、发布脚本、sudoers 示例和部署档案路径
 - 预检结果（artifact / SSH / 脚本 / 远端前置条件）
+- 知识库同步与私有仓库同步状态
 - 待人工确认或未解决的风险

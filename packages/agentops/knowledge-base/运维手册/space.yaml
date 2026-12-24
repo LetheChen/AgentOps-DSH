@@ -1,5 +1,0 @@
-id: ops
-name: 运维手册
-description: 发布、告警、值班、备份恢复与业务系统账号运维规程。该域不设二级目录。
-visibility: shared
-readers: []

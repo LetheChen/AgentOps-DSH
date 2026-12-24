@@ -154,7 +154,7 @@ export const WIKI_PAGE_TYPE_LABELS: Readonly<Record<WikiPageType, string>> = {
 export const DEFAULT_WIKI_CATEGORY = '待复核/自动归档'
 
 /** Built-in domains whose documents live directly at the space root. */
-export const FLAT_WIKI_SPACES = ['finance', 'hr', 'ops', 'project_analysis', 'review'] as const
+export const FLAT_WIKI_SPACES = ['finance', 'hr', 'project_analysis', 'review'] as const
 
 /**
  * Whether a built-in space stores documents without second-level categories.
@@ -167,6 +167,7 @@ export function isFlatWikiSpace(spaceId: string | null | undefined): boolean {
 
 /** Preferred first-level branches for categorized professional knowledge domains. */
 export const WIKI_CATEGORY_BRANCHES: Readonly<Record<string, readonly string[]>> = {
+  ops: ['系统运维手册', '项目部署档案'],
   office_docs: ['周报', '会议记录', '系统规划', '任务总结', '待复核'],
   learning: ['课程', '书籍文章', '学习笔记', '待复核'],
   technical_docs: ['架构设计', '接口说明', '部署实施', '故障排查', '技术规范', '待复核'],
@@ -195,7 +196,8 @@ export const WIKI_SCHEMA_MARKDOWN = `# AgentOps LLM Wiki Schema
 
 - A top-level knowledge space is deployment-owned; agents must never create one per document.
 - Route by ownership first, then long-term use, conclusion type, and document type.
-- Finance, HR, operations, project analysis, and review spaces are flat: their documents stay at the space root.
+- Finance, HR, project analysis, and review spaces are flat: their documents stay at the space root.
+- Operations uses two categories: 系统运维手册 for general procedures and 项目部署档案 for per-project production records.
 - Office collaboration, learning, technical documentation, data Q&A, and content creation use stable document-type categories.
 - Categorized spaces reuse an existing category before creating another and keep paths at two segments or fewer.
 - Low-confidence or conflicting classifications go to the 待复核 space; do not force a document into a domain.
@@ -307,6 +309,10 @@ export function suggestWikiCategory(input: Pick<CreateWikiDraftInput, 'title' | 
     if (/部署|安装|发布|配置|运行/i.test(text)) return '部署实施/运行手册'
     if (/故障|排查|告警|恢复|问题/i.test(text)) return '故障排查/问题记录'
     return '技术规范/工程约定'
+  }
+  if (input.targetSpaceId === 'ops') {
+    if (/项目部署|托管部署|部署档案|发布记录|构建实例|部署实例|镜像摘要|release|rollback/i.test(text)) return '项目部署档案'
+    return '系统运维手册'
   }
   if (input.targetSpaceId === 'smart_query') {
     if (/审批|OA|表单|流程|待办|驳回|转人工|审批单|审批状态/i.test(text)) return '智能审批'

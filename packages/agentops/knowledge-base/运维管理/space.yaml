@@ -1,0 +1,5 @@
+id: ops
+name: 运维管理
+description: 系统运维规程与项目部署档案。下分系统运维手册和项目部署档案；项目部署档案保存真实生产托管资料，不进入主仓库。
+visibility: shared
+readers: []

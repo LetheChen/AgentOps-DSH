@@ -27,11 +27,11 @@ keys:
   smart_ops_kb:
     domain: smart_ops
     space: ops
-    note: "运维手册"
+    note: "运维管理：系统运维手册与项目部署档案"
   system_ops_kb:
     domain: system_ops
     space: ops
-    note: "业务系统运维手册（CRM/OA 等）"
+    note: "运维管理：系统运维手册与项目部署档案（含 CRM/OA 等系统规程）"
   content_creation:
     domain: video_production
     space: content_creation

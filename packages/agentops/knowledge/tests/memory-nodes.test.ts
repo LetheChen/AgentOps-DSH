@@ -27,7 +27,7 @@ void test('extractDocumentReferences resolves wiki links, titles and ids', () =>
 void test('memory nodes carry content references and retrieval counts', () => {
   const repo = new SqliteKnowledgeRepository(':memory:')
   const service = KnowledgeService.open(repo)
-  service.addSpace({ id: 'ops', name: '运维手册', description: '运维', visibility: 'shared', readers: [] })
+  service.addSpace({ id: 'ops', name: '运维管理', description: '运维', visibility: 'shared', readers: [] })
   service.addSpace({ id: 'smart_query', name: '业务资产', description: '业务', visibility: 'shared', readers: [] })
   service.addDocument({
     id: 'crm-user-create',
