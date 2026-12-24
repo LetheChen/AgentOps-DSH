@@ -85,7 +85,9 @@
   transition: border-color .15s ease, box-shadow .15s ease;
 }
 
+@media (hover: hover) {
 .ao-schedule-dialog .input-base:hover:not(:disabled) { border-color: var(--color-border-strong); }
+}
 .ao-schedule-dialog .input-base:focus { border-color: var(--color-primary); box-shadow: 0 0 0 3px var(--color-primary-tint); }
 .ao-schedule-dialog .input-base::placeholder { color: var(--color-text-tertiary); opacity: 1; }
 .ao-schedule-dialog .input-base:disabled {
