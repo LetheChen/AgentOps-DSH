@@ -68,7 +68,6 @@ kind: "package-reference"
 <a id="known-limitations-and-deferred-work"></a>
 
 - **白名单拒绝裸表名** — `FROM`/`JOIN` 目标必须带 schema 限定，除非是本地 CTE 或派生表名；完整的 SQL parser 与 SQLite authorizer 仍待实现。
-- **跨包引用源码** — 存储层直接引用 vault 包源码，而不是声明依赖。
 - **元数据回退会写样例** — 数据源文件不可读时用生成的样例行替代，而不是显式失败。
 
 <a id="dev-note"></a>

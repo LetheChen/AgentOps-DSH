@@ -30,6 +30,7 @@ services:
       - "${AGENTOPS_WEB_PORT:-3080}:3080"
     volumes:
       - "${AGENTOPS_DSH_DATA_VOLUME:-./data/dsh}:/data/dsh"
+      - "${AGENTOPS_DSH_DATA_VOLUME:-./data/dsh}/agentops/workspaces:/app/workspace"
       - ./agentops.patch.yml:/etc/agentops/agentops.patch.yml:ro
       - ./bootstrap.mjs:/app/packages/agentops/deploy/bootstrap.mjs:ro
       - "${AGENTOPS_OUTPUTS_HOST_DIR:-./data/agentops-outputs}:/data/agentops-outputs:ro"
@@ -38,7 +39,7 @@ services:
       - "${AGENTOPS_BUILD_LOGS_HOST_DIR:-./data/build-logs}:/data/dsh/agentops/build-logs"
     healthcheck:
       # DSH web exposes no /health route: probe the listening port instead.
-      test: ["CMD-SHELL", "node /app/packages/agentops/deploy/healthcheck.mjs tcp://$(hostname -i):3080"]
+      test: ["CMD-SHELL", "for ip in $(hostname -i); do node /app/packages/agentops/deploy/healthcheck.mjs tcp://$$ip:3080 && exit 0; done; exit 1"]
       interval: 30s
       timeout: 5s
       retries: 3

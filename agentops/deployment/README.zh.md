@@ -8,7 +8,7 @@
 
 | 项目 | 本地构建脚本 | 服务器发布脚本源文件 | 远端发布脚本 | 发布脚本 SHA-256 |
 |---|---|---|---|---|
-| AgentOps-DSH | `scripts/build-agentops-dsh.ps1` | `scripts/deploy-agentops-dsh.sh` | `/opt/AgentOps-DSH/deploy-agentops-dsh.sh` | `eedb3e34d6369f787e1083b63f9e0d69318ee04f246d33483be09d2fe5562a3a` |
+| AgentOps-DSH | `scripts/build-agentops-dsh.ps1` | `scripts/deploy-agentops-dsh.sh` | `/opt/AgentOps-DSH/deploy-agentops-dsh.sh` | `51d20cdf0c653e404ccf8ad2fbb31672f1c44c6e2d0d837183b7cd5fc22a7bf3` |
 | AI Agent Platform | `scripts/build-ai-agent-platform.ps1` | `scripts/deploy-ai-agent-platform.sh` | `/opt/AI_Agent_Platform/platform-deploy.sh` | `d604340442d470b1c89c699f66f3d848f7b58b52a7f4d6feda3134af7ce3ff66` |
 | ESHP | `scripts/build-eshp.ps1` | `scripts/deploy-eshp.sh` | `/opt/ESHP/deploy-image.sh` | `3641a6cd3a32f817f3ef52991b3305cf7d98fc461d7793c3907c9729e1a1f931` |
 | Process Prediction | `scripts/build-process-prediction.ps1` | `scripts/deploy-process-prediction.sh` | `/opt/Process_Prediction/deploy-image.sh` | `2bf4eaee65711247d969c3103e62cbb9f817b0f956b5e660bd67f9e8b7d10165` |

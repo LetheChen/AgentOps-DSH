@@ -7,7 +7,7 @@
 
 import { dshHomePath } from '@deepseek-ai/dsh-home-paths'
 
-import { ConnectionStore } from '../../vault/src/store.ts'
+import { ConnectionStore } from '@agentops/dsh-vault/store'
 import { loadDatasources } from '../src/dsh.ts'
 import { guardSql } from '../src/guard.ts'
 import { describeSchema, runQuery, type Target } from '../src/query.ts'

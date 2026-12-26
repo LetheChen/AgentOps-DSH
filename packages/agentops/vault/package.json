@@ -15,6 +15,10 @@
       "types": "./lib/types/store.d.ts",
       "default": "./lib/types/store.js"
     },
+    "./crypto": {
+      "types": "./lib/types/crypto.d.ts",
+      "default": "./lib/types/crypto.js"
+    },
     "./src/*": "./src/*",
     "./package.json": "./package.json"
   },

@@ -90,7 +90,7 @@ variants:
         hardGate: true
         weight: 2
       - actionId: notify
-        label: 必要时推送飞书告警
+        label: 必要时推送企业微信告警
         baselineMs: 10000
         required: false
         weight: 1

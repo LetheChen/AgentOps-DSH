@@ -44,6 +44,7 @@ Web 入口为 `http://<host>:3080`。
 | 路径 | 作用 |
 |---|---|
 | `/app` | 构建后的 DSH 工作区 |
+| `/app/workspace` | 持久化可写的工作流工作区；部署脚本会创建并授权数据卷下的 `agentops/workspaces` 子目录 |
 | `/data/dsh` | `DSH_HOME`：profile、存储以及 seed 后的运行目录 |
 | `/data/dsh/agentops/agents` | 运行时 Agent YAML，首次启动时从镜像 seed |
 | `/data/dsh/agentops/workflows` | 运行时工作流 YAML，首次启动时从镜像 seed |
@@ -56,7 +57,9 @@ Web 入口为 `http://<host>:3080`。
 | `/etc/agentops/agentops.patch.yml` | 挂载的部署补丁：绝对路径根行加 preset 包名 |
 | `/app/packages/agentops/bundle/presets/agents.generated.patch.yml` | 作为第二层补丁应用的生成式 Agent preset |
 
-根行指向镜像内的 `/app/packages/agentops/*/lib/index.js`。preset 行位于 Agent 作用域，必须按包名解析，因此 `bootstrap.mjs` 会把包软链到 `$DSH_HOME/profiles/<profile>/node_modules/@agentops/*`。根补丁还挂载 `@agentops/dsh-channel-gateway`；启用了飞书或企业微信入站机器人时，需要通过部署的公网反向代理暴露 `/agentops/channels`。每次启动都会把镜像资产 seed 到 `$DSH_HOME/agentops`，不覆盖已有文件，然后把两层补丁都传给 `dsh web`。
+根行指向镜像内的 `/app/packages/agentops/*/lib/index.js`。preset 行位于 Agent 作用域，必须按包名解析，因此 `bootstrap.mjs` 会把包软链到 `$DSH_HOME/profiles/<profile>/node_modules/@agentops/*`。根补丁还挂载 `@agentops/dsh-channel-gateway`；启用了飞书或企业微信入站机器人时，需要通过部署的公网反向代理暴露 `/agentops/channels`。每次启动都会把镜像资产 seed 到 `$DSH_HOME/agentops`，不覆盖已有文件，然后用两层补丁启动已构建的 `apps/cli/lib/bin.js` 入口。
+
+镜像采用多阶段构建。builder 在完整工作区上执行原生、库和 Web 构建，然后只重装 `@deepseek-ai/dsh`、`@agentops/dsh-bundle` 与 `@agentops/dsh-browser` 的生产依赖闭包，并删除源码、测试、声明/source-map 文件和文档站内容。runtime 阶段复制处理后的 `/app`，保留 `git`、`python3` 与 `pnpm`，不携带 C/C++ 编译器和 TypeScript loader。
 
 DSH 拒绝通配监听地址。`bootstrap.mjs` 选择容器的首个非回环 IPv4 地址传给 `--host`；Compose 使用同一地址执行健康检查。远程浏览器还必须把每个公开访问 authority 写入 `AGENTOPS_TRUSTED_HOSTS`（逗号分隔），否则 DSH 会拒绝不可信 Host 的 WebSocket 升级。
 
@@ -90,6 +93,7 @@ DSH 拒绝通配监听地址。`bootstrap.mjs` 选择容器的首个非回环 IP
 - **compose 只有一个服务** —— `docker-compose.yml` 仅定义 `dsh` 服务，而早先的文案描述过第二容器（sidecar）；以 compose 文件为准。
 - **seed 保留本地修改** —— 默认启动不覆盖已有 Agent 或工作流文件；需要替换时显式编辑文件，或带 `--force` 运行 seed 脚本。
 - **CI 不构建镜像** —— 部署补丁与 Dockerfile 靠阅读评审，没有门禁真正构建它们。
+- **运行时镜像不含编译器工具链** —— 通过插件管理器安装且需要本地原生编译的包必须并入镜像构建；`git`、`python3` 与 `pnpm` 仍可用于常规 AgentOps 与包管理工作。
 
 <a id="dev-note"></a>
 ### 开发备注

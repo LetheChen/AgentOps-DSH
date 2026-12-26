@@ -44,6 +44,7 @@ The Web entry is `http://<host>:3080`.
 | Path | Purpose |
 |---|---|
 | `/app` | Built DSH workspace |
+| `/app/workspace` | Persistent writable workflow workspace; the deployment script prepares the data volume's `agentops/workspaces` subdirectory |
 | `/data/dsh` | `DSH_HOME`: profile, stores, and the seeded runtime catalogues |
 | `/data/dsh/agentops/agents` | Runtime Agent YAML, seeded from the image on first start |
 | `/data/dsh/agentops/workflows` | Runtime workflow YAML, seeded from the image on first start |
@@ -56,7 +57,9 @@ The Web entry is `http://<host>:3080`.
 | `/etc/agentops/agentops.patch.yml` | Mounted deployment patch: absolute root rows plus preset package names |
 | `/app/packages/agentops/bundle/presets/agents.generated.patch.yml` | Generated Agent presets applied as a second patch |
 
-Root rows address `/app/packages/agentops/*/lib/index.js` because `--patch` runs inside the image. Preset rows live in the Agent scope and must resolve by package name, so `bootstrap.mjs` links the packages into `$DSH_HOME/profiles/<profile>/node_modules/@agentops/*`. The root patch also mounts `@agentops/dsh-channel-gateway`; expose `/agentops/channels` through the deployment's public reverse proxy when inbound Feishu or WeCom bots are enabled. On every start it seeds the image assets into `$DSH_HOME/agentops` without overwriting existing files, then passes both patch layers to `dsh web`.
+Root rows address `/app/packages/agentops/*/lib/index.js` because `--patch` runs inside the image. Preset rows live in the Agent scope and must resolve by package name, so `bootstrap.mjs` links the packages into `$DSH_HOME/profiles/<profile>/node_modules/@agentops/*`. The root patch also mounts `@agentops/dsh-channel-gateway`; expose `/agentops/channels` through the deployment's public reverse proxy when inbound Feishu or WeCom bots are enabled. On every start it seeds the image assets into `$DSH_HOME/agentops` without overwriting existing files, then launches the built `apps/cli/lib/bin.js` entry with both patch layers.
+
+The image is multi-stage. The builder runs the native, library, and Web builds with the full workspace, then replaces development dependencies with the production closure for `@deepseek-ai/dsh`, `@agentops/dsh-bundle`, and `@agentops/dsh-browser` and removes sources, tests, declaration/source-map files, and documentation-site material. The runtime stage copies that prepared `/app` and keeps `git`, `python3`, and `pnpm`; it omits the C/C++ compiler and TypeScript loader.
 
 DSH rejects a wildcard listen address. `bootstrap.mjs` selects the container's first non-loopback IPv4 address and passes it to `--host`; Compose probes the same address for health. Remote browsers also need every public authority in `AGENTOPS_TRUSTED_HOSTS` (comma-separated) because DSH rejects WebSocket upgrades from untrusted Host values.
 
@@ -90,6 +93,7 @@ None; no model request is constructed or sent here.
 - **The compose file runs one service** — `docker-compose.yml` defines the `dsh` service only, while earlier text described a second sidecar container; the compose file is the authority.
 - **Seeded assets preserve local edits** — the default start does not overwrite an existing Agent or workflow file; replace one deliberately or run the seed script with `--force`.
 - **No image build in CI** — the deployment patch and Dockerfile are reviewed by reading, not by building in a gate.
+- **No compiler toolchain in the runtime image** — packages installed through the plugin manager that need a local native build must be built into the image; `git`, `python3`, and `pnpm` remain available for normal AgentOps and package-management work.
 
 <a id="dev-note"></a>
 ### Dev Note

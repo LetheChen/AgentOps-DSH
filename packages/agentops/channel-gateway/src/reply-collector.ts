@@ -14,7 +14,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { AssistantStreamFrame } from '@deepseek-ai/dsh-agent'
 import type { Session, SessionEvent } from '@deepseek-ai/dsh-session'
-import type { CapabilityStore, ChannelInbound, ChannelTurn } from '@agentops/dsh-capability'
+import type { CapabilityStore, ChannelInbound, ChannelSession, ChannelTurn } from '@agentops/dsh-capability'
 
 import type { ChannelInstanceResolver, ChannelStreamTransport } from './outbox.ts'
 import type { WeComAiBotService } from './wecom-aibot-ws.ts'
@@ -32,8 +32,12 @@ interface StreamState {
 interface ActiveTurn {
   readonly turn: number
   readonly channelTurns: ChannelTurn[]
+  readonly channelSession: ChannelSession | null
   readonly text: string[]
   readonly stream: StreamState
+  sawChannelInput: boolean
+  sawDirectUserInput: boolean
+  sawUserMessage: boolean
 }
 
 const STREAM_FLUSH_INTERVAL_MS = 800
@@ -97,14 +101,24 @@ export class ChannelReplyCollector {
         this.#active.set(session.id, {
           turn: event.data.turn,
           channelTurns: [],
+          channelSession: this.#store.getChannelSessionBySessionId(session.id),
           text: [],
           stream: { text: '', messageId: null, timer: null, flushing: false, lastFlushAt: 0, failed: false },
+          sawChannelInput: false,
+          sawDirectUserInput: false,
+          sawUserMessage: false,
         })
         return
       case 'user/message': {
-        if (event.data.source.kind !== 'channel') return
         const state = this.#active.get(session.id)
         if (state === undefined) return
+        state.sawUserMessage = true
+        if (event.data.source.kind === 'user') {
+          state.sawDirectUserInput = true
+          return
+        }
+        if (event.data.source.kind !== 'channel') return
+        state.sawChannelInput = true
         const inbound = this.#store.getChannelInboundByPlatformMessage(
           event.data.source.channelInstanceId,
           event.data.source.externalMessageId,
@@ -121,7 +135,6 @@ export class ChannelReplyCollector {
       case 'assistant/message': {
         const state = this.#active.get(session.id)
         if (state === undefined || state.turn !== event.data.turn) return
-        if (state.channelTurns.length === 0) return
         const text = assistantText(event.data.message.content)
         if (text !== '') state.text.push(text)
         return
@@ -140,34 +153,44 @@ export class ChannelReplyCollector {
 
   #finish(session: Session, state: ActiveTurn, event: SessionEvent & { type: 'turn/end' }): void {
     if (state.stream.timer !== null) clearTimeout(state.stream.timer)
-    if (state.channelTurns.length === 0) return
     const succeeded = event.data.reason.kind === 'completed' || event.data.reason.kind === 'max-tokens'
     const status = succeeded ? 'completed' : 'failed'
     for (const turn of state.channelTurns) {
       this.#store.completeChannelTurn(turn.inboundId, status)
       this.#store.setChannelInboundStatus(turn.inboundId, succeeded ? 'done' : 'failed')
     }
+    const first = state.channelTurns[0]
+    let resolved: ChannelInbound | null = null
+    if (first !== undefined) {
+      resolved = this.#store.getChannelInboundById(first.inboundId)
+    } else if (state.channelSession !== null
+      && state.sawUserMessage
+      && !state.sawChannelInput
+      && !state.sawDirectUserInput) {
+      resolved = this.#store.getLatestChannelInboundBySession(session.id)
+    }
+    if (resolved === null) return
+    const inbound = resolved
     let text = state.text.join('\n\n').trim()
     if (text === '' && !succeeded) text = 'Agent 处理失败，请稍后重试。'
     if (text === '') return
-    const first = state.channelTurns[0]
-    if (first === undefined) return
-    const inbound = this.#store.getChannelInboundById(first.inboundId)
-    if (inbound === null) return
-    if (state.stream.messageId !== null && !state.stream.failed) {
-      const fallback = (): void => { this.#enqueueFinal(session, state, inbound, text, succeeded, first) }
-      void this.#flushFinal(inbound, state.stream.messageId, text, fallback)
-      return
+    if (first !== undefined) {
+      const messageId = state.stream.messageId
+      if (messageId !== null && !state.stream.failed) {
+        const fallback = (): void => { this.#enqueueFinal(session, state, inbound, text, succeeded) }
+        void this.#flushFinal(inbound, messageId, text, fallback)
+        return
+      }
     }
-    this.#enqueueFinal(session, state, inbound, text, succeeded, first)
+    this.#enqueueFinal(session, state, inbound, text, succeeded)
   }
 
-  #enqueueFinal(session: Session, state: ActiveTurn, inbound: ChannelInbound, text: string, succeeded: boolean, first: ChannelTurn): void {
+  #enqueueFinal(session: Session, state: ActiveTurn, inbound: ChannelInbound, text: string, succeeded: boolean): void {
     this.#store.enqueueChannelOutbox({
-      inboundId: first.inboundId,
+      inboundId: inbound.id,
       sessionId: session.id,
       turn: state.turn,
-      replyKey: session.id + ':final:' + String(state.turn) + ':' + first.inboundId,
+      replyKey: session.id + ':final:' + String(state.turn) + ':' + inbound.id,
       platformMessageId: inbound.platformMessageId,
       replyKind: succeeded ? 'final' : 'error',
       payload: { text },
@@ -208,7 +231,7 @@ export class ChannelReplyCollector {
     if (frame.type !== 'chunk') return
     if (frame.chunk.type !== 'text-delta') return
     const state = this.#active.get(sessionId)
-    if (state === undefined) return
+    if (state === undefined || state.channelTurns.length === 0) return
     state.stream.text += frame.chunk.text
     this.#scheduleFlush(sessionId, state)
   }

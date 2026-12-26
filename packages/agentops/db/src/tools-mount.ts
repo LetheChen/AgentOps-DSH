@@ -50,7 +50,7 @@ function onlyRegistrar(
  * @returns a resolver that looks a datasource up in the vault, then in the environment.
  */
 export async function createVaultResolver(vaultPath: string): Promise<(datasource: DatasourceConfig) => Promise<Target | null>> {
-  const { ConnectionStore } = await import('@agentops/dsh-vault/src/store.ts')
+  const { ConnectionStore } = await import('@agentops/dsh-vault/store')
   const store = new ConnectionStore(vaultPath)
   const resolve = (datasource: DatasourceConfig): Target | null => {
     const connection = store.get(datasource.key)

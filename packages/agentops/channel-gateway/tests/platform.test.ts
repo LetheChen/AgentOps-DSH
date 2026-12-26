@@ -15,7 +15,7 @@ import {
   verifyFeishuSignature,
 } from '../src/feishu.ts'
 import { botDeploymentDenial, channelIngressMessageFromInbound } from '../src/ingress.ts'
-import { ChannelOutboxWorker, type ChannelInstanceResolver, type ChannelReplyTransport } from '../src/outbox.ts'
+import { ChannelOutboxWorker, PlatformReplyTransport, type ChannelInstanceResolver, type ChannelReplyTransport } from '../src/outbox.ts'
 import { ChannelReplyCollector } from '../src/reply-collector.ts'
 import { feishuSdkInbound, type FeishuSdkMessageEvent } from '../src/feishu-ws.ts'
 import {
@@ -520,7 +520,7 @@ void test('outbox worker delivers a claimed reply and marks it sent', async () =
       externalUserId: 'ou_owner',
       source: { text: 'hello' },
     }).row
-    store.enqueueChannelOutbox({
+    const outbox = store.enqueueChannelOutbox({
       inboundId: inbound.id,
       sessionId: channel.sessionId,
       turn: 1,
@@ -529,9 +529,9 @@ void test('outbox worker delivers a claimed reply and marks it sent', async () =
       replyKind: 'final',
       payload: { text: 'world' },
     })
-    const delivered: { runtime: ChannelInstanceRuntime; target: string; source: string; text: string }[] = []
+    const delivered: { runtime: ChannelInstanceRuntime; target: string; source: string; text: string; streamId: string | undefined }[] = []
     const transport: ChannelReplyTransport = {
-      async send(runtime, target, source, text) { delivered.push({ runtime, target, source, text }) },
+      async send(runtime, target, source, text, streamId) { delivered.push({ runtime, target, source, text, streamId }) },
     }
     const resolver: ChannelInstanceResolver = {
       resolveChannelInstance: () => feishuRuntime(JSON.stringify({ version: 1, app_secret: 'secret', verification_token: 'verify', encrypt_key: 'encrypt' })),
@@ -543,6 +543,7 @@ void test('outbox worker delivers a claimed reply and marks it sent', async () =
     })
     await worker.runOnce()
     assert.deepEqual(delivered.map(item => [item.target, item.source, item.text]), [['oc_1', 'om_1', 'world']])
+    assert.equal(delivered[0]?.streamId, 'outbox:' + outbox.id)
     assert.equal(store.listDueChannelOutbox().length, 0)
   } finally {
     await ctx.fiber.dispose()
@@ -586,4 +587,164 @@ void test('parses WeCom intelligent-robot credentials with the default long-conn
   assert.equal(credentials.botId, 'bot-1')
   assert.equal(credentials.secret, 'bot-secret')
   assert.equal(credentials.wsUrl, 'wss://openws.work.weixin.qq.com')
+})
+
+function wecomAiBotRuntime(): ChannelInstanceRuntime {
+  return {
+    instanceId: 'wecom_bot',
+    capabilityId: 'wecom-aibot',
+    name: 'WeCom bot',
+    config: { bot_id: 'bot-1' },
+    secret: JSON.stringify({ version: 1, secret: 'bot-secret' }),
+    credentialGeneration: 'g1',
+  }
+}
+
+function seedWeComChannelSession(store: CapabilityStore): { channelSessionId: string; inboundId: string; platformMessageId: string } {
+  store.saveInstance({
+    instanceId: 'wecom_bot',
+    capabilityId: 'wecom-aibot',
+    name: 'WeCom bot',
+    config: { bot_id: 'bot-1' },
+    secret: 'raw-bot-secret',
+  })
+  store.saveBotBinding({
+    channelInstanceId: 'wecom_bot',
+    agentPreset: 'manager',
+    permissionPreset: 'standard',
+    workspacePath: 'C:/workspace/manager',
+    deploymentMode: 'personal',
+    ownerExternalUserId: 'user-1',
+  })
+  const channel = store.getOrCreateChannelSession({
+    channelInstanceId: 'wecom_bot',
+    platform: 'wecom',
+    externalChatId: 'group-1',
+    externalThreadId: '',
+    externalConversationKey: '["group-1",""]',
+    sessionId: 'session-1',
+    agentPresetSnapshot: 'manager',
+  })
+  const inbound = store.recordChannelInbound({
+    channelInstanceId: 'wecom_bot',
+    platformEventId: 'wecom-aibot:msg-1',
+    platformMessageId: 'wecom-aibot:msg-1',
+    externalChatId: 'group-1',
+    externalThreadId: '',
+    externalUserId: 'user-1',
+    source: { text: 'hello' },
+  }).row
+  const turn = store.saveChannelTurn({ inboundId: inbound.id, sessionId: channel.sessionId, turn: 1 })
+  store.completeChannelTurn(turn.inboundId, 'completed')
+  store.setChannelInboundStatus(inbound.id, 'done')
+  return { channelSessionId: channel.sessionId, inboundId: inbound.id, platformMessageId: inbound.platformMessageId }
+}
+
+void test('reply collector routes subagent continuation turns to the latest channel inbound', () => {
+  const store = new CapabilityStore(':memory:', key)
+  const ctx = new Context()
+  try {
+    const seeded = seedWeComChannelSession(store)
+    new ChannelReplyCollector(ctx, store)
+    const session = { id: seeded.channelSessionId }
+    for (const turn of [2, 3]) {
+      ctx.emit('session/event', session as never, { type: 'turn/start', seq: turn, time: turn, data: { turn } } as never)
+      ctx.emit('session/event', session as never, {
+        type: 'user/message', seq: turn, time: turn, data: { source: { kind: 'subagent-settled' } },
+      } as never)
+      ctx.emit('session/event', session as never, {
+        type: 'assistant/message', seq: turn, time: turn,
+        data: { turn, step: 0, message: { content: [{ type: 'text', text: 'report ' + String(turn) }] }, stream: [] },
+      } as never)
+      ctx.emit('session/event', session as never, {
+        type: 'turn/end', seq: turn, time: turn, data: { turn, reason: { kind: 'completed' } },
+      } as never)
+    }
+    const due = store.listDueChannelOutbox().sort((left, right) => left.turn - right.turn)
+    assert.equal(due.length, 2)
+    assert.deepEqual(due.map(row => row.payload.text), ['report 2', 'report 3'])
+    assert.deepEqual(due.map(row => row.inboundId), [seeded.inboundId, seeded.inboundId])
+    assert.deepEqual(due.map(row => row.platformMessageId), [seeded.platformMessageId, seeded.platformMessageId])
+    assert.notEqual(due[0]?.replyKey, due[1]?.replyKey)
+    assert.equal(store.getChannelInboundById(seeded.inboundId)?.status, 'done')
+    assert.equal(store.getChannelTurnByInbound(seeded.inboundId)?.status, 'completed')
+  } finally {
+    void ctx.fiber.dispose()
+    store.close()
+  }
+})
+
+void test('reply collector leaves a Web-originated turn in a channel-bound Session on the Web', () => {
+  const store = new CapabilityStore(':memory:', key)
+  const ctx = new Context()
+  try {
+    const seeded = seedWeComChannelSession(store)
+    new ChannelReplyCollector(ctx, store)
+    const session = { id: seeded.channelSessionId }
+    ctx.emit('session/event', session as never, { type: 'turn/start', seq: 2, time: 2, data: { turn: 2 } } as never)
+    ctx.emit('session/event', session as never, {
+      type: 'user/message', seq: 2, time: 2, data: { source: { kind: 'user' } },
+    } as never)
+    ctx.emit('session/event', session as never, {
+      type: 'assistant/message', seq: 2, time: 2,
+      data: { turn: 2, step: 0, message: { content: [{ type: 'text', text: 'web answer' }] }, stream: [] },
+    } as never)
+    ctx.emit('session/event', session as never, {
+      type: 'turn/end', seq: 2, time: 2, data: { turn: 2, reason: { kind: 'completed' } },
+    } as never)
+    assert.equal(store.listDueChannelOutbox().length, 0)
+  } finally {
+    void ctx.fiber.dispose()
+    store.close()
+  }
+})
+
+void test('WeCom aibot transport falls back to proactive chat delivery when the reply frame is gone', async () => {
+  const proactive: { instanceId: string; chatId: string; markdown: string }[] = []
+  const transport = new PlatformReplyTransport(undefined, undefined, {
+    replier: () => undefined,
+    sendMarkdown: async (instanceId: string, chatId: string, markdown: string) => {
+      proactive.push({ instanceId, chatId, markdown })
+    },
+  } as never)
+  await transport.send(wecomAiBotRuntime(), 'group-1', 'wecom-aibot:msg-1', '巡检报告', 'outbox:row-1')
+  assert.deepEqual(proactive, [{ instanceId: 'wecom_bot', chatId: 'group-1', markdown: '巡检报告' }])
+})
+
+void test('WeCom aibot transport keeps the passive stream id and falls back after rejection', async () => {
+  const streams: { sourceMessageId: string; streamId: string; text: string; finish: boolean }[] = []
+  const proactive: { chatId: string; markdown: string }[] = []
+  const transport = new PlatformReplyTransport(undefined, undefined, {
+    replier: (sourceMessageId: string, streamId: string) => ({
+      stream: async (_id: string, text: string, finish: boolean) => {
+        streams.push({ sourceMessageId, streamId, text, finish })
+        throw new Error('reply window closed')
+      },
+    }),
+    sendMarkdown: async (_instanceId: string, chatId: string, markdown: string) => {
+      proactive.push({ chatId, markdown })
+    },
+  } as never)
+  await transport.send(wecomAiBotRuntime(), 'group-1', 'wecom-aibot:msg-1', '巡检报告', 'outbox:row-1')
+  assert.deepEqual(streams, [{
+    sourceMessageId: 'wecom-aibot:msg-1',
+    streamId: 'outbox:row-1',
+    text: '巡检报告',
+    finish: true,
+  }])
+  assert.deepEqual(proactive, [{ chatId: 'group-1', markdown: '巡检报告' }])
+})
+
+void test('WeCom aibot transport returns after a successful passive reply', async () => {
+  const streams: { streamId: string; text: string }[] = []
+  let proactive = 0
+  const transport = new PlatformReplyTransport(undefined, undefined, {
+    replier: (_sourceMessageId: string, streamId: string) => ({
+      stream: async (_id: string, text: string) => { streams.push({ streamId, text }) },
+    }),
+    sendMarkdown: async () => { proactive += 1 },
+  } as never)
+  await transport.send(wecomAiBotRuntime(), 'group-1', 'wecom-aibot:msg-1', 'hello', 'outbox:row-1')
+  assert.deepEqual(streams, [{ streamId: 'outbox:row-1', text: 'hello' }])
+  assert.equal(proactive, 0)
 })

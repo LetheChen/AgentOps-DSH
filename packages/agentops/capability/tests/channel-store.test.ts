@@ -112,6 +112,69 @@ void test('persists a bot binding, channel session, inbound delivery and outbox'
   }
 })
 
+void test('reads the newest inbound correlated with one channel Session', () => {
+  const subject = makeStore()
+  try {
+    seedChannel(subject)
+    subject.getOrCreateChannelSession({
+      id: 'channel_a',
+      channelInstanceId: 'feishu_personal',
+      platform: 'feishu',
+      externalChatId: 'oc_a',
+      externalThreadId: '',
+      externalConversationKey: '["oc_a",""]',
+      sessionId: 'session-a',
+      agentPresetSnapshot: 'manager',
+    })
+    subject.getOrCreateChannelSession({
+      id: 'channel_b',
+      channelInstanceId: 'feishu_personal',
+      platform: 'feishu',
+      externalChatId: 'oc_b',
+      externalThreadId: '',
+      externalConversationKey: '["oc_b",""]',
+      sessionId: 'session-b',
+      agentPresetSnapshot: 'manager',
+    })
+    const first = subject.recordChannelInbound({
+      channelInstanceId: 'feishu_personal',
+      platformEventId: 'event_a1',
+      platformMessageId: 'message_a1',
+      externalChatId: 'oc_a',
+      externalThreadId: '',
+      externalUserId: 'ou_owner',
+      source: { text: 'first' },
+    }).row
+    const second = subject.recordChannelInbound({
+      channelInstanceId: 'feishu_personal',
+      platformEventId: 'event_a2',
+      platformMessageId: 'message_a2',
+      externalChatId: 'oc_a',
+      externalThreadId: '',
+      externalUserId: 'ou_owner',
+      source: { text: 'second' },
+    }).row
+    const other = subject.recordChannelInbound({
+      channelInstanceId: 'feishu_personal',
+      platformEventId: 'event_b1',
+      platformMessageId: 'message_b1',
+      externalChatId: 'oc_b',
+      externalThreadId: '',
+      externalUserId: 'ou_owner',
+      source: { text: 'other' },
+    }).row
+    assert.equal(subject.getLatestChannelInboundBySession('session-a'), null)
+    subject.saveChannelTurn({ inboundId: first.id, sessionId: 'session-a', turn: 1 })
+    subject.saveChannelTurn({ inboundId: second.id, sessionId: 'session-a', turn: 2 })
+    subject.saveChannelTurn({ inboundId: other.id, sessionId: 'session-b', turn: 1 })
+    assert.equal(subject.getLatestChannelInboundBySession('session-a')?.id, second.id)
+    assert.equal(subject.getLatestChannelInboundBySession('session-b')?.id, other.id)
+    assert.equal(subject.getLatestChannelInboundBySession('session-missing'), null)
+  } finally {
+    subject.close()
+  }
+})
+
 void test('rejects unsafe bot deployment policies before writing', () => {
   const subject = makeStore()
   try {

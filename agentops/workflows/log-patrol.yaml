@@ -56,7 +56,7 @@ nodes:
       2. 如果返回 truncated=true，在结果中标注"结果已截断"。
       3. 整理为结构化 JSON：
          {total_files, matched_lines, errors: [{source, timestamp, level, message}]}
-      4. 最终回复必须是一个 JSON 对象：{"scan_result": "<扫描结果 JSON 字符串>"}，不得包含代码块或额外文字。
+      4. 必须调用 structured_output 工具提交：{"scan_result": "<扫描结果 JSON 字符串>"}，不得包含代码块或额外文字。
 
     harness: local_llm
     after: []
@@ -88,7 +88,7 @@ nodes:
 
       输出结构化 JSON：
       {critical_issues: [{type, source, count, first_seen, last_seen, sample_message}], summary, total_critical}
-      最终回复必须是一个 JSON 对象：{"critical_issues": "<JSON 字符串>", "critical_summary": "<文本摘要，无问题时为空字符串>"}。
+      必须调用 structured_output 工具提交：{"critical_issues": "<JSON 字符串>", "critical_summary": "<文本摘要，无问题时为空字符串>"}。
 
     harness: local_llm
     after: [scan]
@@ -111,10 +111,10 @@ nodes:
     role_prompt: |
       你是报告撰写员，负责把分析结果写入 Markdown 报告。
 
-      必须真实调用 write_file 工具写入 `{{workspace.root}}reports/patrol-report.md`，
+      必须真实调用 write 工具写入 `workspace/log-patrol/<log_task_id>/patrol-report.md`（相对当前工作目录 /app；<log_task_id> 取自运行输入，例如 workspace/log-patrol/oa_approval/patrol-report.md；write 会自动创建父目录），
       禁止只 thinking。
 
-      最终回复必须是一个 JSON 对象：{"report_path": "<文件路径>", "critical_summary": "<文本摘要>"}。
+      必须调用 structured_output 工具提交：{"report_path": "<文件路径>", "critical_summary": "<文本摘要>"}。
 
     harness: local_llm
     after: [analyze]
@@ -131,21 +131,20 @@ nodes:
     await_command_config: null
     while_config: null
   notify:
-    name: 飞书通知
+    name: 企业微信通知
     type: agent
     agent: log_analyst
     business_role: 告警通知员
     role_prompt: |
-      你是告警通知员，负责根据上游 critical_summary 决定是否推送飞书。
+      你是告警通知员，负责根据上游 critical_summary 决定是否推送企业微信。
 
       1. 从上游输出读取 report.critical_summary。
-      2. 如果为空 / "无重大问题" / "skip" / 数量为 0 → 不推送，直接输出 {"notify_result": "\"skipped\": no critical issues"}。
-      3. 否则调用 feishu_notify 工具：
-         - content = critical_summary 文本
-         - title = "日志巡检告警 · {{log_task_id}}"
-         - msg_type = post
-         Webhook URL 由能力中心绑定的飞书机器人实例解析，不要传 URL。
-      4. 最终回复必须是一个 JSON 对象：{"notify_result": "<推送结果 JSON 字符串>"}。
+      2. 如果为空 / "无重大问题" / "skip" / 数量为 0：不调用 wecom_notify，直接调用 structured_output，参数 {"notify_result": "\"skipped\": no critical issues"}。
+      3. 否则调用 wecom_notify 工具：
+         - content = "## 日志巡检告警 · {{log_task_id}}\n\n" + critical_summary
+         - msg_type = markdown
+         Webhook URL 由能力中心绑定的企业微信机器人实例解析，不要传 URL。
+      4. 必须调用 structured_output 工具提交：{"notify_result": "<推送结果 JSON 字符串>"}。
 
     harness: local_llm
     after: [report]
@@ -180,7 +179,7 @@ widgets:
           title: 生成报告
           node: report
         - id: notify
-          title: 飞书通知
+          title: 企业微信通知
           node: notify
   - id: w_patrol_report
     type: artifact_ref

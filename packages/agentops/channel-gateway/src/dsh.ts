@@ -14,6 +14,7 @@ import { createChannelHttpHandler } from './http.ts'
 import { FeishuLongConnectionService } from './feishu-ws.ts'
 import { WeComAiBotService } from './wecom-aibot-ws.ts'
 import { ChannelOutboxWorker, PlatformReplyTransport } from './outbox.ts'
+import { installChannelContext } from './context.ts'
 import { ChannelReplyCollector } from './reply-collector.ts'
 
 /** Stable plugin name. */
@@ -74,6 +75,7 @@ export function apply(ctx: Context, config: Config = {
 }): void {
   assertConfig(config)
   const store = ctx.capabilityRuntime.store
+  installChannelContext(ctx, store)
   const sessions = new ChannelSessionService(ctx)
   const ingress = new ChannelIngress(ctx, store, sessions)
   const aiBots = new WeComAiBotService(ctx, store, ingress)

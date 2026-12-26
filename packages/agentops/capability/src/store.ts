@@ -16,7 +16,7 @@ import { openCapabilitySecret, sealCapabilitySecret, loadCapabilityMasterKey } f
 import { CapabilityError } from './errors.ts'
 import { createCapabilitySchema, migrateCapabilitySchema, assertCapabilitySchema, readSchemaVersion, SCHEMA_VERSION } from './schema.ts'
 import { assertConfigShape, validateCapabilitySecret, validateInstanceConfig } from './validation.ts'
-import type { MasterKey } from '@agentops/dsh-vault/src/crypto.ts'
+import type { MasterKey } from '@agentops/dsh-vault/crypto'
 import type {
   BotBinding,
   BotBindingInput,
@@ -1089,6 +1089,23 @@ export class CapabilityStore {
   }
 
   /**
+   * Read the newest inbound delivery correlated with a channel Session.
+   *
+   * A continuation turn has no channel input of its own; the reply collector
+   * addresses the conversation that owns the Session through the latest
+   * inbound row already associated with one of its turns.
+   * @param sessionId - DSH Session id bound to a channel conversation.
+   * @returns the newest correlated inbound, or null when the Session has no channel turn.
+   */
+  getLatestChannelInboundBySession(sessionId: string): ChannelInbound | null {
+    const row = this.#db.prepare(
+      'SELECT i.* FROM channel_inbound i JOIN channel_turns t ON t.inbound_id = i.id ' +
+      'WHERE t.session_id = ? ORDER BY t.turn DESC, t.created_at DESC LIMIT 1',
+    ).get(sessionId) as ChannelInboundRow | undefined
+    return row === undefined ? null : channelInbound(row)
+  }
+
+  /**
    * List inbound rows waiting for a worker.
    * @param limit - maximum rows to return.
    * @returns received rows in creation order.
@@ -1356,16 +1373,27 @@ export class CapabilityStore {
    */
   resolveRuntime(agentPreset: string, capabilityId: string, requestedInstanceId?: string): CapabilityRuntime {
     const candidates = this.listBindings(agentPreset).filter(item => item.enabled && item.capabilityId === capabilityId)
-    const selected = requestedInstanceId === undefined || requestedInstanceId.trim() === ''
+    if (candidates.length === 0) {
+      throw new CapabilityError('CAPABILITY_BINDING_MISSING', `Agent ${agentPreset} has no authorized ${capabilityId} instance`)
+    }
+    const requested = requestedInstanceId?.trim() ?? ''
+    const selected = requested === ''
       ? candidates
       : candidates.filter((item) => {
         const instance = this.getInstance(item.instanceId)
-        return item.instanceId === requestedInstanceId
-          || instance?.name === requestedInstanceId
-          || instance?.config.database === requestedInstanceId
+        return item.instanceId === requested
+          || instance?.name === requested
+          || instance?.config.database === requested
       })
     if (selected.length === 0) {
-      throw new CapabilityError('CAPABILITY_BINDING_MISSING', `Agent ${agentPreset} has no authorized ${capabilityId} instance`)
+      const available = candidates.map((item) => {
+        const instance = this.getInstance(item.instanceId)
+        return instance === null ? item.instanceId : `${instance.name}（${item.instanceId}）`
+      }).join('、')
+      throw new CapabilityError(
+        'CAPABILITY_BINDING_MISSING',
+        `Agent ${agentPreset} has no authorized ${capabilityId} instance named "${requested}". Authorized instances: ${available}`,
+      )
     }
     if (selected.length > 1) {
       throw new CapabilityError('CAPABILITY_BINDING_AMBIGUOUS', `Agent ${agentPreset} has multiple ${capabilityId} instances`)

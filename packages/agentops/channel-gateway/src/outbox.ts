@@ -29,9 +29,10 @@ export interface ChannelReplyTransport {
    * @param target - platform conversation target.
    * @param sourceMessageId - inbound platform message id, when the platform supports threaded replies.
    * @param text - user-visible text.
+   * @param streamId - stable stream identity for platforms whose outbox rows must not reuse the acknowledgement stream.
    * @returns completion after the platform accepts the message.
    */
-  send(runtime: ChannelInstanceRuntime, target: string, sourceMessageId: string, text: string): Promise<void>
+  send(runtime: ChannelInstanceRuntime, target: string, sourceMessageId: string, text: string, streamId?: string): Promise<void>
 }
 
 /** Streaming card operations used by the channel reply collector. */
@@ -66,14 +67,20 @@ export class PlatformReplyTransport implements ChannelReplyTransport, ChannelStr
     this.#aibot = aibot
   }
 
-  async send(runtime: ChannelInstanceRuntime, target: string, sourceMessageId: string, text: string): Promise<void> {
+  async send(
+    runtime: ChannelInstanceRuntime,
+    target: string,
+    sourceMessageId: string,
+    text: string,
+    streamId?: string,
+  ): Promise<void> {
     const credentials = parseChannelCredentials(runtime)
     if (credentials.platform === 'feishu') {
       await this.#feishu.replyText(credentials, runtime.credentialGeneration, sourceMessageId, text)
       return
     }
     if (credentials.platform === 'wecom-aibot') {
-      await this.#aibotReply(sourceMessageId, text)
+      await this.#aibotSend(runtime, target, sourceMessageId, text, streamId ?? 'outbox:' + sourceMessageId)
       return
     }
     await this.#wecom.sendText(credentials, runtime.credentialGeneration, target, text)
@@ -85,7 +92,7 @@ export class PlatformReplyTransport implements ChannelReplyTransport, ChannelStr
       return this.#feishu.replyCard(credentials, runtime.credentialGeneration, sourceMessageId, markdown)
     }
     if (credentials.platform === 'wecom-aibot') {
-      await this.#aibotReply(sourceMessageId, markdown)
+      await this.#aibotStream(sourceMessageId, 'outbox:' + sourceMessageId, markdown)
       return ''
     }
     await this.#wecom.sendText(credentials, runtime.credentialGeneration, target, markdown)
@@ -99,10 +106,29 @@ export class PlatformReplyTransport implements ChannelReplyTransport, ChannelStr
     }
   }
 
-  async #aibotReply(sourceMessageId: string, text: string): Promise<void> {
-    const replier = this.#aibot?.replier(sourceMessageId, 'outbox:' + sourceMessageId)
+  async #aibotStream(sourceMessageId: string, streamId: string, text: string): Promise<void> {
+    const replier = this.#aibot?.replier(sourceMessageId, streamId)
     if (replier === undefined) throw new Error('WeCom aibot reply frame is unavailable for ' + sourceMessageId)
     await replier.stream('', text, true)
+  }
+
+  async #aibotSend(
+    runtime: ChannelInstanceRuntime,
+    target: string,
+    sourceMessageId: string,
+    text: string,
+    streamId: string,
+  ): Promise<void> {
+    try {
+      await this.#aibotStream(sourceMessageId, streamId, text)
+      return
+    } catch (_error: unknown) {
+      // A passive frame may have expired or been rejected; proactive chat delivery preserves the outbox row.
+    }
+    if (this.#aibot === undefined) {
+      throw new Error('WeCom aibot service is unavailable for ' + runtime.instanceId)
+    }
+    await this.#aibot.sendMarkdown(runtime.instanceId, target, text)
   }
 }
 
@@ -187,7 +213,7 @@ export class ChannelOutboxWorker {
       const runtime = this.#runtime.resolveChannelInstance(channel.channelInstanceId)
       const text = outbox.payload.text
       if (typeof text !== 'string' || text.trim() === '') throw new Error('channel reply payload has no text')
-      await this.#transport.send(runtime, inbound.externalChatId, inbound.platformMessageId, text)
+      await this.#transport.send(runtime, inbound.externalChatId, inbound.platformMessageId, text, 'outbox:' + outbox.id)
       this.#store.completeChannelOutbox(outbox.id)
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : String(error)

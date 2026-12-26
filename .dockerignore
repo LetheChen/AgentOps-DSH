@@ -1,4 +1,7 @@
 # Repository-local state, secrets, generated reports, media and build residue.
+**/node_modules
+**/.pnpm-store
+**/.cache
 .git
 .gitignore
 .gitattributes

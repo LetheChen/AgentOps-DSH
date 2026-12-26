@@ -403,6 +403,8 @@
       "@agentops/dsh-evaluation": ["./packages/agentops/evaluation/src"],
       "@agentops/dsh-task": ["./packages/agentops/task/src"],
       "@agentops/dsh-vault": ["./packages/agentops/vault/src"],
+      "@agentops/dsh-vault/crypto": ["./packages/agentops/vault/src/crypto.ts"],
+      "@agentops/dsh-vault/store": ["./packages/agentops/vault/src/store.ts"],
       "@agentops/dsh-log-collection": ["./packages/agentops/log-collection/src"],
       "@agentops/dsh-db": ["./packages/agentops/db/src"],
       "@agentops/dsh-security": ["./packages/agentops/security/src"],

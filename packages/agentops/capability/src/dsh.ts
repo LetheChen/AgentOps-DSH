@@ -21,7 +21,7 @@ import { CapabilityRuntimeService } from './runtime.ts'
 import { CapabilityTokenService, TokenBroker } from './token-broker.ts'
 import { CapabilityRestService, RestTransport } from './rest.ts'
 import { CapabilityStore } from './store.ts'
-import { ConnectionStore } from '@agentops/dsh-vault/src/store.ts'
+import { ConnectionStore } from '@agentops/dsh-vault/store'
 
 export const name = 'agentops-capability'
 

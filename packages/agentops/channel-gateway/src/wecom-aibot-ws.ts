@@ -80,10 +80,17 @@ export function wecomAiBotInbound(
   }
 }
 
+/** Markdown body accepted by the aibot proactive-send channel. */
+interface WeComAiBotMarkdownBody {
+  readonly msgtype: 'markdown'
+  readonly markdown: { readonly content: string }
+}
+
 /** One owned aibot SDK client. */
 interface OwnedClient {
   disconnect(): void
   replyStream(frame: { headers: { req_id: string } }, streamId: string, content: string, finish?: boolean): Promise<unknown>
+  sendMessage(chatid: string, body: WeComAiBotMarkdownBody): Promise<unknown>
 }
 
 /**
@@ -164,6 +171,21 @@ export class WeComAiBotService {
     const timer = setTimeout(() => { this.#frames.delete(key) }, 30 * 60 * 1000)
     timer.unref()
     this.#frames.set(key, { frame, client, timer })
+  }
+
+  /**
+   * Proactively send one Markdown message to a chat over the bound long connection.
+   * @param instanceId - channel instance owning the aibot connection.
+   * @param chatId - single-chat user id or group chat id.
+   * @param markdown - message content.
+   * @returns completion after the server acknowledges the message.
+   */
+  async sendMarkdown(instanceId: string, chatId: string, markdown: string): Promise<void> {
+    const client = this.#clients.get(instanceId)
+    if (client === undefined) {
+      throw new Error('WeCom aibot client is not connected for ' + instanceId)
+    }
+    await client.sendMessage(chatId, { msgtype: 'markdown', markdown: { content: markdown } })
   }
 
   /**

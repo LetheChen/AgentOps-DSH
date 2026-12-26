@@ -197,6 +197,14 @@ void test('runtime resolution fails closed for missing and ambiguous bindings', 
       (error: unknown) => error instanceof CapabilityError && error.code === 'CAPABILITY_BINDING_AMBIGUOUS',
     )
     assert.equal(subject.resolveRuntime('manager', 'database', 'B').secret, 'b')
+    assert.throws(
+      () => subject.resolveRuntime('manager', 'database', 'missing-alias'),
+      (error: unknown) => error instanceof CapabilityError
+        && error.code === 'CAPABILITY_BINDING_MISSING'
+        && error.message.includes('named "missing-alias"')
+        && error.message.includes('A（db_a）')
+        && error.message.includes('B（db_b）'),
+    )
   } finally {
     subject.close()
   }

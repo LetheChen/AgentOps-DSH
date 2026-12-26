@@ -117,7 +117,7 @@ export function apply(ctx: Context, config: DbPluginConfig = {}): void {
     if (env !== undefined && env.trim().length > 0) return true
     // A connection saved in the credential vault counts as configured.
     try {
-      const { ConnectionStore } = await import('@agentops/dsh-vault/src/store.ts')
+      const { ConnectionStore } = await import('@agentops/dsh-vault/store')
       const vaultPath = process.env.AGENTOPS_CRED_DB?.trim()
         ?? dshHomePath('agentops', 'credentials.db')
       const store = new ConnectionStore(vaultPath)

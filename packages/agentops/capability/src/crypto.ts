@@ -8,7 +8,7 @@
  * @module @agentops/dsh-capability/crypto
  */
 
-import { loadMasterKey, openSecret, sealSecret, type MasterKey } from '@agentops/dsh-vault/src/crypto.ts'
+import { loadMasterKey, openSecret, sealSecret, type MasterKey } from '@agentops/dsh-vault/crypto'
 
 /**
  * AAD for one capability instance credential.

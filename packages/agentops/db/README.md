@@ -68,7 +68,6 @@ None; this package neither constructs nor sends model requests.
 <a id="known-limitations-and-deferred-work"></a>
 
 - **The allowlist rejects bare table names** — every `FROM`/`JOIN` target must be schema-qualified unless it is a local CTE or derived-table name; a full SQL parser and SQLite authorizer remain deferred.
-- **Cross-package source import** — the store reaches into the vault package source instead of a declared dependency.
 - **Metadata fallback writes samples** — an unreadable datasource file is replaced by generated sample rows rather than failing loud.
 
 <a id="dev-note"></a>

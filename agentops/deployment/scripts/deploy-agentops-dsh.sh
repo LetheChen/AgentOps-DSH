@@ -142,7 +142,7 @@ else
   log "no current application container image to back up"
 fi
 
-install -d -m 0750 "$BASE_DIR/data" "$BASE_DIR/data/dsh" "$BASE_DIR/data/agentops-outputs" "$BASE_DIR/releases"
+install -d -m 0750 "$BASE_DIR/data" "$BASE_DIR/data/dsh" "$BASE_DIR/data/dsh/agentops" "$BASE_DIR/data/dsh/agentops/workspaces" "$BASE_DIR/data/agentops-outputs" "$BASE_DIR/releases"
 chown -R 1000:1000 "$BASE_DIR/data/dsh" "$BASE_DIR/data/agentops-outputs"
 log "loading image $IMAGE_FILE"
 docker load -i "$IMAGE_FILE"

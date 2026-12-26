@@ -10,7 +10,7 @@
  */
 
 import { spawn } from 'node:child_process'
-import { appendFileSync, existsSync, lstatSync, mkdirSync, readlinkSync, rmSync, symlinkSync } from 'node:fs'
+import { appendFileSync, existsSync, lstatSync, mkdirSync, readFileSync, readlinkSync, rmSync, symlinkSync } from 'node:fs'
 import { homedir, networkInterfaces } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 
@@ -21,13 +21,36 @@ const logFile = process.env.AGENTOPS_LOG_FILE?.trim() || join(dshHome, 'logs', '
 const logDir = dirname(logFile)
 const profileDir = join(dshHome, 'profiles', 'web')
 const packagesDir = resolve('/app/packages/agentops')
+const cliEntry = resolve('/app/apps/cli/lib/bin.js')
 const linkRoot = join(profileDir, 'node_modules', '@agentops')
+
+function defaultRouteInterface() {
+  try {
+    const lines = readFileSync('/proc/net/route', 'utf8').trim().split('\n').slice(1)
+    for (const line of lines) {
+      const columns = line.trim().split(/\s+/)
+      if (columns[1] !== '00000000') continue
+      const flags = Number.parseInt(columns[3] ?? '', 16)
+      if (Number.isFinite(flags) && (flags & 2) !== 0) return columns[0]
+    }
+  } catch {
+    // Non-Linux platforms or restricted procfs fall back to the first non-loopback IPv4.
+  }
+  return undefined
+}
 
 /** Select the concrete container address DSH may bind without exposing a wildcard. */
 function bindHost() {
   const configured = process.env.AGENTOPS_BIND_HOST?.trim()
   if (configured !== undefined && configured !== '') return configured
-  for (const addresses of Object.values(networkInterfaces())) {
+  const interfaces = networkInterfaces()
+  const preferred = defaultRouteInterface()
+  if (preferred !== undefined) {
+    for (const address of interfaces[preferred] ?? []) {
+      if (address.family === 'IPv4' && !address.internal) return address.address
+    }
+  }
+  for (const addresses of Object.values(interfaces)) {
     for (const address of addresses ?? []) {
       if (address.family === 'IPv4' && !address.internal) return address.address
     }
@@ -76,7 +99,7 @@ function run(command, args, options = {}) {
 async function main() {
   mkdirSync(logDir, { recursive: true })
   // 1) Let DSH create a complete profile first; an empty directory would be invalid.
-  await run('pnpm', ['dsh', '--profile', 'web', '--dump-config'], { stdio: 'ignore' }).catch(() => {
+  await run(process.execPath, [cliEntry, '--profile', 'web', '--dump-config'], { stdio: 'ignore' }).catch(() => {
     // dump-config can fail without printing anything harmful; the real boot below is authoritative.
   })
 
@@ -103,8 +126,8 @@ async function main() {
   console.log(`assets: copied ${seeded.copied.length}, skipped ${seeded.skipped.length}`)
 
   // 4) Start the host with both deployment rows and generated Agent presets.
-  await run('pnpm', [
-    'dsh', '--profile', 'web',
+  await run(process.execPath, [
+    cliEntry, '--profile', 'web',
     '--patch', '/etc/agentops/agentops.patch.yml',
     '--patch', '/app/packages/agentops/browser/cordis.patch.yml',
     '--patch', '/app/packages/agentops/bundle/presets/agents.generated.patch.yml',
