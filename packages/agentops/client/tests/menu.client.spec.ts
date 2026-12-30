@@ -29,30 +29,25 @@ describe('AgentOps sidebar menu', () => {
         ['agent-management', 50, true],
         ['capability-center', 52.5, true],
         ['task-management', 53, true],
-        ['evaluation-center', 56.5, true],
         ['observability', 57.5, true],
         ['security-management', 59, false],
       ])
   })
 
-  it('groups the agent lifecycle surfaces under agent management', () => {
+  it('groups workflows, agent management, and agent training under agent management', () => {
     expect(rowsOf('agent-management').map(row => [row.id, row.order])).toEqual([
-      ['agentops-collaboration', 52],
       ['agentops-workflows', 53],
       ['agentops-agents', 54],
+      ['agentops-evaluation', 55],
     ])
   })
 
-  it('keeps execution evaluation in its own center rather than runtime monitoring', () => {
-    expect(rowsOf('evaluation-center').map(row => [row.id, row.order, row.icon])).toEqual([
-      ['agentops-evaluation', 56.6, 'evaluation'],
-    ])
-    expect(rowsOf('observability').map(row => row.id)).not.toContain('agentops-evaluation')
+  it('moves collaboration out of the sidebar menu', () => {
+    expect(AGENTOPS_MENU_ROWS.map(row => row.id)).not.toContain('agentops-collaboration')
   })
 
-  it('groups monitoring, the unified run log, and control-plane audit under runtime observability', () => {
+  it('groups the unified run log and control-plane audit under runtime observability', () => {
     expect(rowsOf('observability').map(row => [row.id, row.order]).sort((a, b) => Number(a[1]) - Number(b[1]))).toEqual([
-      ['agentops-monitor', 57.5],
       ['agentops-run-log', 57.6],
       ['agentops-capability-audit', 57.7],
     ])
@@ -85,8 +80,9 @@ describe('AgentOps sidebar menu', () => {
     ])
   })
 
-  it('keeps the top-level rows at their own order', () => {
-    expect(rowsOf(undefined).map(row => [row.id, row.order])).toEqual([
+  it('places monitoring first among top-level entries', () => {
+    expect(rowsOf(undefined).map(row => [row.id, row.order]).sort((a, b) => Number(a[1]) - Number(b[1]))).toEqual([
+      ['agentops-monitor', 49],
       ['agentops-knowledge', 51],
     ])
   })
@@ -102,6 +98,6 @@ describe('AgentOps sidebar menu', () => {
       ...AGENTOPS_MENU_SECTIONS.map(section => section.order),
       ...AGENTOPS_MENU_ROWS.filter(row => row.section === undefined).map(row => row.order),
     ].sort((a, b) => a - b)
-    expect(topLevel).toEqual([50, 51, 52.5, 53, 56.5, 57.5, 59])
+    expect(topLevel).toEqual([49, 50, 51, 52.5, 53, 57.5, 59])
   })
 })

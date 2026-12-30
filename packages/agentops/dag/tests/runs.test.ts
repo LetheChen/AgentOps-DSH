@@ -275,6 +275,56 @@ void test('运行列表：status 与 workflowId 共同筛选', async () => {
   })
 })
 
+void test('运行列表：sessionId 匹配根会话、尝试父会话与节点子会话', async () => {
+  await withStore(async (store) => {
+    store.save(state('root-run', '2026-10-25T00:00:00.000Z', 'completed'), 'logs', { sessionId: 'root-session' })
+    store.save(state('other-run', '2026-10-25T00:01:00.000Z', 'completed'), 'logs', { sessionId: 'other-session' })
+    const attempt = store.beginRun(
+      'child-run',
+      'logs',
+      '2026-10-25T00:02:00.000Z',
+      {},
+      { sessionId: 'root-session' },
+    )
+    const nodeAttempt = store.startNodeAttempt({
+      attemptId: attempt.attemptId,
+      nodeId: 'scan',
+      startedAt: '2026-10-25T00:02:01.000Z',
+    })
+    store.settleNodeAttempt({
+      nodeAttemptId: nodeAttempt.nodeAttemptId,
+      childSessionId: 'child-session',
+      status: 'completed',
+      finishedAt: '2026-10-25T00:02:02.000Z',
+      durability: 'durable',
+      phases: [],
+    })
+    store.save(
+      state('child-run', '2026-10-25T00:02:00.000Z', 'completed'),
+      'logs',
+      { sessionId: 'root-session' },
+      attempt.attemptId,
+    )
+
+    const list = createRunListHandler(store)
+    for (const [sessionId, expectedIds] of [
+      ['root-session', ['child-run', 'root-run']],
+      ['child-session', ['child-run']],
+    ] as const) {
+      const response = list(new Request(
+        `http://localhost/api/agentops/runs?sessionId=${encodeURIComponent(sessionId)}`,
+      ))
+      assert.equal(response.status, 200)
+      const page = await response.json() as RunListWire
+      assert.equal(page.total, expectedIds.length)
+      assert.deepEqual(page.runs.map(run => run.runId).sort(), expectedIds)
+    }
+    const missing = list(new Request('http://localhost/api/agentops/runs?sessionId=missing'))
+    assert.equal(missing.status, 200)
+    assert.equal((await missing.json() as RunListWire).total, 0)
+  })
+})
+
 void test('运行详情：保留节点输出、端口和失败信息', async () => {
   await withStore(async (store) => {
     store.save(state('run-detail', '2026-10-25T00:00:00.000Z', 'failed', {

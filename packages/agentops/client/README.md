@@ -1,5 +1,5 @@
 ---
-description: "The AgentOps Web GUI panels: agent, workflow, collaboration, run history, schedules, vault, security, knowledge, and task views."
+description: "The AgentOps Web GUI panels: agents, workflows, training, Session collaboration, Generative-UI run log, schedules, vault, security, knowledge, and task views."
 kind: "package-reference"
 ---
 
@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-Every AgentOps screen in the Web GUI is one panel registered by this package. Panels read `/api/agentops/*` routes directly and render the host response; the workflow panel also keeps its open workflow, YAML draft, validation state, compiled preview, Agent node library, and current canvas selection. The `agentopsWorkflows`, `agentopsRuns`, `agentopsCollaboration`, `agentopsSecurity`, `agentopsEvaluation`, `agentopsMenu`, and `agentopsTasks` locale namespaces cover English, Chinese, Japanese, Spanish, French, German, Russian, and Portuguese.
+Every AgentOps screen in the Web GUI is one panel registered by this package. Panels read `/api/agentops/*` routes directly and render the host response; the workflow panel also keeps its open workflow, YAML draft, validation state, compiled preview, Agent node library, and current canvas selection. The `agentopsWorkflows`, `agentopsAgents`, `agentopsCollaboration`, `agentopsSecurity`, `agentopsEvaluation`, `agentopsMenu`, `agentopsTasks`, and `agentopsPage` locale namespaces cover English, Chinese, Japanese, Spanish, French, German, Russian, and Portuguese.
 
 ## Table of Contents
 
@@ -40,17 +40,17 @@ Use it when adding or changing an AgentOps screen; the host side lives in the si
 | `src/client/menu.ts` | The sidebar groups and entries: one row per panel, with its dictionary namespace, key, and glyph |
 | `src/client/menu-locales.ts` | Sidebar group and top-level panel labels for the eight registered languages |
 | `src/client/task-locales.ts` | Task group and task panel labels for the eight registered languages |
-| `src/client/collaboration-target.ts` | One-shot handoff of a run id from the run history panel to the collaboration panel |
 | `src/index.ts`, `src/config.ts` | Host injection and validation of `__DSH_AGENTOPS_CLIENT_CONFIG__`; collaboration polling defaults to 3,000 ms with a range of 1–2,147,483,646 ms |
 | `src/client/*-panel.tsx` | One module per screen |
 | `src/client/agent-catalogue-api.ts` | Parsed Agent-directory responses for the canvas node library |
-| `src/client/collaboration-api.ts` | Strict parsing of persisted-run activity and documented endpoint errors |
-| `src/client/collaboration-feedback.tsx` | Application-overlay rerun Toast that outlives the requesting panel |
-| `src/client/collaboration-polling.ts` | Visibility-aware, non-overlapping polling for one active run |
-| `src/client/collaboration-layout.ts` | Deterministic scheduling levels from `after` dependencies only |
-| `src/client/collaboration-locales.ts` | Collaboration dictionaries for the eight registered languages |
-| `src/client/run-history-api.ts` | Paged run-history requests, HTTP error status, and strict list/detail response parsing |
-| `src/client/run-history-locales.ts` | Run-history dictionaries for the eight registered languages |
+| `src/client/collaboration-locales.ts` | Collaboration and Session-scheduling dictionaries for the eight registered languages |
+| `src/client/session-collaboration-family.ts` | Pure Session-list projection into the current Session's Agent scheduling family |
+| `src/client/session-collaboration-panel.tsx` | Conversation View adapter that renders the Session fleet cards for every Session |
+| `src/client/session-fleet-api.ts` | Strict parsing of `POST /api/agentops/session-fleet` details and missing Session ids |
+| `src/client/session-fleet-model.ts` | Pure fleet projections for Agent metadata, cost, tasks, events, Gantt rows, and network layout |
+| `src/client/session-fleet-panel.tsx` | Session fleet loader, polling, and header |
+| `src/client/session-fleet-cards.tsx` | Fleet timeline, Token ledger, Agent network, collaboration lanes, tasks, and event inspector |
+| `src/client/run-history-api.ts` | Paged workflow-run requests with status, workflow, and Session filters plus strict list/detail response parsing |
 | `src/client/security-api.ts` | Strict parsing and request errors for the four read-only security endpoints |
 | `src/client/security-locales.ts` | Security dictionaries for the eight registered languages |
 | `src/client/evaluation-api.ts` | Typed evaluation requests, HTTP status errors, and plain-text route failure handling |
@@ -65,9 +65,7 @@ Use it when adding or changing an AgentOps screen; the host side lives in the si
 | `src/client/locales.ts` | Workflow-panel dictionaries for the eight registered languages |
 | `src/panel.tsx` | Shared panel shell |
 
-The sidebar has five groups and four top-level panels. **Agent management** holds collaboration, workflows, agents, and run history; **Task management** holds the task board and task report; **Evaluation center** owns execution evaluation, reference standards, bindings, jobs, and knowledge revisions; **Security management** holds users, roles, login sessions, and API tokens; **System settings** holds schedules and credentials. Knowledge, monitor, session replay, and generative UI stay top level. The generative-UI panel renders A2UI surfaces, including safe HTTP(S) images and Host-served content-addressed image cards published through `present_content` with `content_type: "image"`. Cards are dragged with the mouse to reorder the board; the order persists, replacing a card keeps its slot, and a new card appends. `menu.ts` is the only place that describes this layout, and it names the dictionary namespace and key behind every label, so a missing label or glyph is a compile error.
-
-Run history and the collaboration view describe the same runs. The run history panel hands the chosen run to the collaboration panel through a one-shot handoff slot and the layout switches to the collaboration panel, which claims the run id on mount.
+The sidebar has five groups and two top-level panels. **Monitoring center** is the first top-level AgentOps entry and **Knowledge management** is the other; group rows only expand and collapse their children and open no page of their own. **Agent management** contains workflow management, Agent management, and Agent training; **Capabilities** contains connector instances, log collection, deployments, skills, and schedules; **Task management** contains the task board, projects, and inbox; **Operations** contains the run log and control-plane audit; **Security management** contains users, roles, login sessions, and API tokens. The run log keeps only Generative-UI publication records. Collaboration is no longer a sidebar entry: it is a Conversation View tab after Chat and Trajectory on every Session. `menu.ts` is the only place that describes this layout, and it names the dictionary namespace and key behind every label, so a missing label or glyph is a compile error. The generative-UI panel renders A2UI surfaces, including safe HTTP(S) images and Host-served content-addressed image cards published through `present_content` with `content_type: "image"`. Cards are dragged with the mouse to reorder the board; the order persists, replacing a card keeps its slot, and a new card appends. The generative-UI screen also registers a localized entry on the native right-sidebar start page, so it can be opened without new content.
 
 The workflow editor validates a changed draft after 350 ms without accepting a stale response for a newer draft. Selecting an issue moves the textarea to its one-based YAML line; a cycle issue also highlights every node in the reported cycle on the canvas. Save is compare-and-swap: a 409 preserves the draft, disables save, and requires an explicit reload from disk before another save.
 
@@ -79,9 +77,9 @@ Canvas edits use the `compiled` artifact returned with the edit response and iss
 
 The run form treats the host run hint as the authority for input names, types, defaults, and descriptions. It starts a session only after an explicit submit. A failed launch keeps the entered values visible with the host reason, so the user can correct the problem and retry.
 
-Run history reads `GET /api/agentops/runs` with a server-side status filter, offset paging, and a matching total, then reads `GET /api/agentops/run` for node state and outputs. Browser parsing rejects unknown run or node states, negative or unsafe counts, and non-JSON output values; an HTTP failure retains its status for the caller. Refresh failures keep the current rows visible. Load more de-duplicates by run identity, and request ids prevent late list or detail responses from replacing newer state. Search covers only the loaded rows.
+Run queries read `GET /api/agentops/runs` with server-side status, workflow, and Session filters, offset paging, and a matching total; `GET /api/agentops/run` returns one run's node state and outputs. The Session filter matches the root run attribution, attempt parent Session, and node child Session. Browser parsing rejects unknown run or node states, negative or unsafe counts, and non-JSON output values; an HTTP failure retains its status for the caller.
 
-The collaboration panel loads run history through `GET /api/agentops/runs`, then loads the selected run from `GET /api/agentops/run-activity?id=<id>`. It polls only while the page is visible, applies the Host-injected `collaborationPollIntervalMs`, and keeps the current activity when refresh or polling fails. Structured endpoint errors use localized copy; `workflow_invalid` also shows the returned validation issues without rendering the server message.
+The Collaboration view renders the same Session fleet cards for every Session; there is no workflow-only view or Session mode. It reads Session-list projections for `tokenUsage`, `contextPressure`, `agentTeam`, `subagentCatalog`, and `subagentTiming`, and posts the visible Agent family to `POST /api/agentops/session-fleet` for bounded log details. The cards show an Agent execution timeline of bucketed per-step Token increments with current/other Agent and Token-type views, a cumulative Token and cost ledger, an Agent relationship topology with branch-colored edges, collaboration lanes on a time axis, shared tasks or per-Agent work items, and an event inspector. They poll only while an Agent in the family is running and keep prior data when a poll fails. A missing Session log stays absent rather than being replaced with fabricated messages.
 
 Security management contains four independent read-only panels. Each panel requests only its own endpoint: `GET /api/agentops/security/users`, `/roles`, `/sessions`, or `/tokens`. The users page renders the assigned role ids returned with each user. The token page renders only the stored descriptor fields (`id`, `userId`, `name`, `prefix`, `createdAt`, and `revokedAt`); the endpoint exposes neither plaintext nor a hash. These panels have no create, edit, delete, issue, or revoke controls.
 
@@ -119,12 +117,10 @@ None; this package neither constructs nor sends model requests.
 - **Browser fetch, not Remote** — panels call `fetch` directly, so responses have no shared typed contract and bypass per-method authorization.
 - **Canvas edits are structural** — the canvas adds and removes nodes and schedule/data edges. Dragging a node template onto the canvas only selects that template; you still configure it in the node library and click **Add node**. The canvas does not edit every node field or place nodes at arbitrary positions.
 - **UI tests use jsdom** — rendering and interaction are covered, but this package has no real-browser or responsive-layout assertion.
-- **Run history is read-only** — it has no replay, token or cost totals, human-in-the-loop events, event timeline, or node input payloads.
+- **Run inventory has no usage totals** — the run list exposes status, workflow, start, finish, error, and attribution, but no token or cost totals, human-in-the-loop events, or node input payloads.
+- **Session collaboration details are bounded** — the log route returns at most 120 messages, 64 delegations, and 120 task events per Session; larger histories are clipped and marked `truncated`.
+- **Cost is an estimate** — the Host prices cumulative Session usage from models.dev list rates and a DeepSeek-family fallback; the card value is not a provider invoice.
 - **Security screens are read-only** — they expose no mutation UI or HTTP writes. Token issuance runs through the audited `security_token_issue` Agent tool mounted by the AgentOps tools preset and deployment, and its plaintext is shown once.
-- **Collaboration reads current YAML** — a run stores no workflow revision and no handoff events; activity reflects the current definition and `handoffs` stays empty.
-- **Node reruns are not exclusive** — two queued Sessions can pass validation and mutate the same run because there is no run-level lock.
-- **A crash can leave a rerun active** — there is no reliable atomic transition to `running`, so later reruns return `run_running` until the persisted state is repaired.
-- **Rerun acceptance is not completion** — a successful response means the Session was created and the instruction was queued, not that the node or downstream work finished.
 
 <a id="dev-note"></a>
 ### Dev Note

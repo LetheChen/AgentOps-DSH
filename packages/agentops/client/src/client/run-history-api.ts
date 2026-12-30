@@ -61,6 +61,7 @@ export interface RunHistoryQuery {
   readonly offset?: number
   readonly status?: RunStatus
   readonly workflowId?: string
+  readonly sessionId?: string
 }
 
 /** A non-success HTTP response from the run-history API. */
@@ -206,6 +207,7 @@ function runListUrl(query: RunHistoryQuery): string {
   if (query.offset !== undefined) params.set('offset', String(query.offset))
   if (query.status !== undefined) params.set('status', query.status)
   if (query.workflowId !== undefined) params.set('workflowId', query.workflowId)
+  if (query.sessionId !== undefined) params.set('sessionId', query.sessionId)
   const search = params.toString()
   return search.length === 0 ? '/api/agentops/runs' : `/api/agentops/runs?${search}`
 }

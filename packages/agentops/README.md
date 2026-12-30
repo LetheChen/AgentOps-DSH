@@ -26,7 +26,7 @@ AgentOps business capabilities run inside DSH as ordinary plugins. Runtime, mode
 |---|---|
 | [`@agentops/dsh-contracts`](contracts/README.md) | Agent and workflow definition parsing, validation, serialization, and the only edge rules |
 | [`@agentops/dsh-workspace-layout`](workspace-layout/README.md) | Canonical artifact directories under a Session cwd, with containment checks |
-| [`@agentops/dsh-host`](host/README.md) | Agent catalogue, schedule, archive, surface, session-replay, and tool-catalogue routes |
+| [`@agentops/dsh-host`](host/README.md) | Agent catalogue, schedule, archive, surface, and tool-catalogue routes |
 | [`@agentops/dsh-dag`](dag/README.md) | Workflow validation, layered scheduling, and one subagent per node |
 | [`@agentops/dsh-db`](db/README.md) | Read-only audit queries behind a table allowlist |
 | [`@agentops/dsh-knowledge`](knowledge/README.md) | Knowledge spaces, chunking, BM25 retrieval, and a model tool |

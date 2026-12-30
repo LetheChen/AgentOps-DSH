@@ -1,5 +1,5 @@
 ---
-description: "The AgentOps host routes: agent, schedule, archive, surface, session-replay, and tool-catalogue endpoints behind one plugin."
+description: "The AgentOps host routes: agent, schedule, archive, surface, and tool-catalogue endpoints behind one plugin."
 kind: "package-reference"
 ---
 
@@ -36,6 +36,7 @@ The package serves these routes:
 | `GET /api/agentops/surfaces` | The generative-UI surface inventory |
 | `GET /api/agentops/surfaces/asset?digest=<sha256>` | One content-addressed PNG, JPEG, WebP, or GIF published with a surface |
 | `GET /api/agentops/tools` | The legacy tool catalogue and each tool's DSH migration target |
+| `POST /api/agentops/session-fleet` | Bounded messages, delegations, reports, task events, step count, and estimated cost for requested Sessions |
 
 Scheduled entries pin both `workflow_id` and `agent_preset`. A due entry creates a Session for that Agent preset and sends one fixed `dag_run` instruction with the stored inputs. It does not create the generic `agentops` dispatcher, and it tells the target Agent not to rerun nodes, start other workflows, query business data, or write knowledge. When `agent_preset` is empty, the runtime infers it only if every agent node in the workflow names the same preset; otherwise triggering fails visibly.
 
@@ -54,7 +55,11 @@ Scheduled entries pin both `workflow_id` and `agent_preset`. A due entry creates
 | `src/tool-catalog.ts` | Tool catalogue and DSH migration targets for the permission matrix |
 | `src/surfaces.ts` | Surface storage, image assets, publication routes, and the `present_content` tool |
 | `src/dsh.ts` | Plugin entry and route registration |
+| `src/session-fleet.ts` | Read-only Session fleet detail route and bounded log fold |
+| `src/model-pricing.ts` | Background models.dev price catalogue for bounded Session cost estimates |
 | `src/preset-catalog.ts` | Read-only Agent preset discovery and Skill dependency readiness |
+
+Session fleet details include the Session creation time, `step/start` count, bounded per-assistant `usagePoints`, and an optional `costUsd` estimate. Cost multiplies cumulative `tokenUsage` by list prices from `https://models.dev/api.json` using `modelSelection`; a DeepSeek-family fallback is available before the catalogue fetch completes. The result is a reference estimate, not a provider invoice. The catalogue is refreshed in the background with a one-hour in-memory TTL.
 
 The tool catalogue comes from `agentops/mappings/tool-map.yaml`, which lists each legacy tool's display name, description, allowed business domains, and approval requirement, plus the DSH plugin and tool that replaced it. A tool with no DSH equivalent carries a `note` saying why.
 

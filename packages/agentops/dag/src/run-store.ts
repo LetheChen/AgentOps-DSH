@@ -163,6 +163,8 @@ export interface RunListFilter {
   status?: RunState['status']
   workflowId?: string
   agentId?: string
+  /** Root or child Session identity attributed to the run. */
+  sessionId?: string
 }
 
 /** One run with its workflow identity and full node state. */
@@ -1070,6 +1072,18 @@ function buildFilter(filter: Omit<RunListFilter, 'offset'>): { where: string; pa
   if (filter.agentId !== undefined) {
     clauses.push('agent_id = ?')
     parameters.push(filter.agentId)
+  }
+  if (filter.sessionId !== undefined) {
+    clauses.push(`(
+      session_id = ? OR EXISTS (
+        SELECT 1
+        FROM run_attempts AS attempt
+        INNER JOIN run_node_attempts AS node_attempt ON node_attempt.attempt_id = attempt.attempt_id
+        WHERE attempt.run_id = runs.run_id
+          AND (attempt.parent_session_id = ? OR node_attempt.child_session_id = ?)
+      )
+    )`)
+    parameters.push(filter.sessionId, filter.sessionId, filter.sessionId)
   }
   return {
     where: clauses.length === 0 ? '' : `WHERE ${clauses.join(' AND ')}`,

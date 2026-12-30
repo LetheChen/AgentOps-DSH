@@ -504,7 +504,7 @@ export function DeploymentPanel(): React.ReactElement {
   const derived = draft === null ? null : manifestPaths(draft)
 
   return (
-    <div className="ao-capability-page ao-deploy-page">
+    <div className="ao-capability-page ao-deploy-page agentops-theme-scope">
       <header className="ao-deploy-hero">
         <div className="ao-deploy-hero-copy">
           <div className="ao-deploy-eyebrow">{copy['deploy.kicker']}</div>

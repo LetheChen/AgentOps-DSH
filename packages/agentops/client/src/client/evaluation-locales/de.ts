@@ -3,8 +3,8 @@ import type { EvaluationKey } from './zh.js'
 /** German evaluation dashboard copy. */
 export const de: Record<EvaluationKey, string> = {
   'section.label': 'Evaluationszentrum',
-  'menu.label': 'Ausführungsevaluierung',
-  'page.title': 'Agent-Ausführungsevaluierung',
+  'menu.label': 'Agent-Training',
+  'page.title': 'Agent-Training',
   'page.description': 'Jeder Evaluationsstandard ist die einzige Bewertungsgrundlage; dabei werden Geschäftsergebnis, Ausführungsprozess, Evidenzqualität und Standardgültigkeit getrennt, und überprüfbare Verbesserungen fließen in das Wissenshandbuch zurück.',
   'page.refresh': 'Aktualisieren',
   'page.retry': 'Erneut versuchen',

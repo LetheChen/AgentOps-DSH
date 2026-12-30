@@ -13,6 +13,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import type { ToolDefinition } from '@deepseek-ai/dsh-tools'
+import type {} from '@deepseek-ai/dsh-session-query'
 
 import { mkdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -21,9 +22,9 @@ import { dirname, join } from 'node:path'
 import { registerAgentsRoute } from './agents.ts'
 import { registerCatalogRoutes } from './catalog.ts'
 import { registerAgentModelsRoute } from './models.ts'
-import { registerSessionRoutes } from './sessions.ts'
 import { registerAgentActivityRoute } from './monitor-activity.ts'
-import type { SessionQueryLike } from './sessions.ts'
+import { createModelPricingService } from './model-pricing.ts'
+import { registerSessionFleetRoute } from './session-fleet.ts'
 import { registerArchiveRoute } from './archive.ts'
 import { registerSchedulesRoute, ScheduleRuntime } from './schedules.ts'
 import { registerSkillsRoutes } from './skills.ts'
@@ -175,21 +176,21 @@ export interface HostPluginConfig {
  * @param config - AgentOps route configuration.
  */
 export function apply(ctx: Context, config: HostPluginConfig = {}): void {
+  const modelPricing = createModelPricingService()
+  modelPricing.ensure()
   ctx.inject(['connection'], (connectionCtx) => {
     // Generative UI surfaces: agents publish through `present_content`, pages read here.
     const surfacePath = resolveSurfaceDbPath()
     if (surfacePath !== ':memory:') mkdirSync(dirname(surfacePath), { recursive: true })
     registerSurfaceRoutes(connectionCtx, new SurfaceStore(surfacePath))
 
-    // Session replay reads DSH's own sessionQuery service; absent means the
-    // deployment has no session persistence, which the page must show as empty.
-    const query = ctx.get('sessionQuery') as SessionQueryLike | undefined
-    if (query !== undefined) registerSessionRoutes(connectionCtx, query)
-
     // Live Agent activity for the monitor center: wait for the session
     // controller instead of reading it once at apply time.
     connectionCtx.inject(['sessionController'], (sessionCtx) => {
       registerAgentActivityRoute(connectionCtx, sessionCtx.sessionController)
+    })
+    connectionCtx.inject(['sessionQuery'], (queryCtx) => {
+      registerSessionFleetRoute(connectionCtx, queryCtx.sessionQuery, modelPricing)
     })
 
     const dir = config.agentDir?.trim() ?? process.env.AGENTOPS_AGENT_DIR?.trim() ?? ''

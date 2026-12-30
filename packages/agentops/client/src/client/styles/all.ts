@@ -17,7 +17,6 @@ import schedules from './schedules.css?inline'
 import a2ui from './a2ui.css?inline'
 import a2uiFix from './a2ui-fix.css?inline'
 import monitor from './monitor.css?inline'
-import runHistory from './run-history.css?inline'
 import collaboration from './collaboration.css?inline'
 import security from './security.css?inline'
 import starmap from './starmap.css?inline'
@@ -39,7 +38,6 @@ const SHEETS: Record<string, string> = {
   'agentops/a2ui': a2ui,
   'agentops/a2ui-fix': a2uiFix,
   'agentops/monitor': monitor,
-  'agentops/run-history': runHistory,
   'agentops/collaboration': collaboration,
   'agentops/security': security,
   'agentops/starmap': starmap,
@@ -54,8 +52,8 @@ const SHEETS: Record<string, string> = {
 /**
  * Resolve the palette for our panels: follow the host theme only.
  *
- * DSH owns appearance (dark / light / system); AgentOps does not add a fourth
- * switch, so there is nothing to store and no 'warm' variant to select.
+ * DSH owns appearance (dark / light / system); AgentOps maps dark surfaces to
+ * its deep warm-gold palette while keeping the light palette unchanged.
  */
 export type AgentOpsTheme = 'dark' | 'light' | 'auto'
 

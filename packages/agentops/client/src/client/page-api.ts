@@ -1,5 +1,5 @@
 /**
- * Shared HTTP helpers for the credential, session-replay, and generative-UI
+ * Shared HTTP helpers for the credential and generative-UI
  * pages.
  *
  * Responses are wire data: every loader reads them as `unknown` and narrows

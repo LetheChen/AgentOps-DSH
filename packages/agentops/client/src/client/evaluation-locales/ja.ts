@@ -3,8 +3,8 @@ import type { EvaluationKey } from './zh.js'
 /** Japanese evaluation dashboard copy. */
 export const ja: Record<EvaluationKey, string> = {
   'section.label': '評価センター',
-  'menu.label': '実行評価',
-  'page.title': 'Agent 実行評価',
+  'menu.label': 'エージェントトレーニング',
+  'page.title': 'エージェントトレーニング',
   'page.description': '評価基準を唯一の採点根拠とし、業務結果・実行プロセス・証跡品質・基準の有効性を 분리し、再確認可能な改善をナレッジガイドに還元します。',
   'page.refresh': '更新',
   'page.retry': '再試行',

@@ -65,11 +65,11 @@ The edit route accepts `add-node`, `remove-node`, `add-schedule-edge`, `remove-s
 
 | Route | Behaviour |
 |---|---|
-| `GET /api/agentops/runs?limit=&offset=&status=&workflowId=` | Return `{ runs, total }` with newest runs first; limit defaults to 50 and must be 1–200 |
+| `GET /api/agentops/runs?limit=&offset=&status=&workflowId=&sessionId=` | Return `{ runs, total }` with newest runs first; limit defaults to 50 and must be 1–200 |
 | `GET /api/agentops/run?id=<id>` | Return one run with its workflow identity, root error, node timings, attempts, chosen port, and outputs |
 | `GET /api/agentops/run-activity?id=<id>` | Return one persisted run's business lanes, nodes, schedule and data edges, timeline, and handoffs |
 
-The list route accepts `running`, `completed`, `failed`, or `cancelled` as its status filter and combines it with an exact workflow identity filter. Invalid paging or status parameters return 400. An unknown detail identity returns 404.
+The list route accepts `running`, `completed`, `failed`, or `cancelled` as its status filter, an exact workflow identity filter, and a Session filter matching the root attribution, attempt parent Session, or node child Session. Invalid paging or status parameters return 400. An unknown detail identity returns 404.
 
 `GET /api/agentops/run-activity?id=<id>` returns `invalid_query` (400) for a missing id, `unknown_run` (404) for an unknown run, `workflow_missing` (404) for absent current YAML, `workflow_mismatch` (409) when the YAML id differs from the run identity, `workflow_invalid` (422) for unparsable or invalid YAML, and `internal_error` (500) for unexpected failures. The endpoint reads the workflow's current YAML; because runs store no definition revision, a deleted or edited file cannot be reconstructed from the run alone.
 

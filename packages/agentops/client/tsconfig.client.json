@@ -22,6 +22,7 @@
     { "path": "../../client/ui-layout" },
     { "path": "../../client/ui-sidebar" },
     { "path": "../../client/locale/tsconfig.client.json" },
-    { "path": "../../client/store" }
+    { "path": "../../client/store" },
+    { "path": "../../client/ui-conversation/tsconfig.client.json" }
   ]
 }

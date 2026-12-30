@@ -3,11 +3,14 @@
  *
  * Registration follows the package's documented two stages: the type into
  * `ctx.sidebarRightTabs`, the body into the keyed `sidebar.right.pane.tab` seat.
- * A small poller opens the tab when a surface newer than the last seen one
- * arrives, so publishing from a conversation is enough to make it appear.
+ * The guide entry opens the tab manually; a small poller also opens it when a
+ * surface newer than the last seen one arrives, so publishing from a conversation
+ * is enough to make it appear.
  */
 
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
+import type { TranslateNS } from '@deepseek-ai/dsh-client-locale/client'
+import type {} from '../page-locales.js'
 
 import { SURFACE_TAB_ID, SURFACE_TAB_KIND, surfaceTabDefinition } from './definition.ts'
 import { SurfaceScreen } from './ScreenBody.tsx'
@@ -40,16 +43,17 @@ export function openSurfaceScreen(): boolean {
 }
 
 /**
- * Register the tab type, its body, and the auto-open poller.
+ * Register the tab type, its body, its guide entry, and the auto-open poller.
  * @param ctx - client context carrying `slots`, `sidebarRightTabs` and `sidebarRight`.
+ * @param t - namespace-bound page translations for the guide entry.
  */
-export function registerSurfaceScreen(ctx: ClientContext): void {
+export function registerSurfaceScreen(ctx: ClientContext, t: TranslateNS<'agentopsPage'>): void {
   const tabs = ctx.get('sidebarRightTabs') as TabRegistryLike | undefined
   const right = ctx.get('sidebarRight') as SidebarRightLike | undefined
   const slots = ctx.get('slots') as SlotsLike | undefined
   if (tabs === undefined || slots === undefined) return
 
-  ctx.effect(() => tabs.register(surfaceTabDefinition()), 'agentops: surface tab type')
+  ctx.effect(() => tabs.register(surfaceTabDefinition(t)), 'agentops: surface tab type')
 
   slots.inject('sidebar.right.pane.tab', () => slots.register({
     name: 'sidebar.right.pane.tab',

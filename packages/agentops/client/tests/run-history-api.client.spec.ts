@@ -212,11 +212,11 @@ describe('run history API', () => {
         })
     }
 
-    await loadRunHistory({ limit: 50, workflowId: 'logs & billing' }, fetchImpl)
+    await loadRunHistory({ limit: 50, workflowId: 'logs & billing', sessionId: 'session/with space' }, fetchImpl)
     await loadRunDetail('run/with space?', fetchImpl)
 
     expect(urls).toEqual([
-      '/api/agentops/runs?limit=50&workflowId=logs+%26+billing',
+      '/api/agentops/runs?limit=50&workflowId=logs+%26+billing&sessionId=session%2Fwith+space',
       '/api/agentops/run?id=run%2Fwith%20space%3F',
     ])
   })

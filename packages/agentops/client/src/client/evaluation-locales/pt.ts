@@ -3,8 +3,8 @@ import type { EvaluationKey } from './zh.js'
 /** Portuguese evaluation dashboard copy. */
 export const pt: Record<EvaluationKey, string> = {
   'section.label': 'Centro de avaliação',
-  'menu.label': 'Avaliação de execução',
-  'page.title': 'Avaliação de execução de Agent',
+  'menu.label': 'Treinamento de agentes',
+  'page.title': 'Treinamento de agentes',
   'page.description': 'Trate cada padrão de avaliação como a única autoridade de pontuação, separando o resultado de negócio, o processo de execução, a qualidade das evidências e a validade do padrão, e devolvendo ao guia de conhecimento as melhorias que podem ser revisadas.',
   'page.refresh': 'Atualizar',
   'page.retry': 'Tentar novamente',

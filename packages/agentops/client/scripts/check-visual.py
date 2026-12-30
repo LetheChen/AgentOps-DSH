@@ -9,8 +9,8 @@ from playwright.sync_api import sync_playwright
 URL = sys.argv[1]
 PANELS = [
     "AgentOps", "知识库", "工作流", "Agent 管理", "定时计划",
-    "运行历史", "安全与访问", "监控中心", "协作可视化",
-    "任务报告", "凭证管理", "会话回放",
+    "安全与访问", "监控中心", "运行日志",
+    "任务报告", "凭证管理",
 ]
 
 PROBE = """() => {

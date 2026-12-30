@@ -256,7 +256,7 @@ export function LogCollectionTab(): ReactElement {
   }
 
   return (
-    <div className="ao-capability-logpanel">
+    <div className="ao-capability-logpanel agentops-theme-scope">
       {error === null ? null : <div className="ao-capability-error">{error}</div>}
       {notice === null ? null : <div className="ao-capability-notice">{notice}</div>}
 

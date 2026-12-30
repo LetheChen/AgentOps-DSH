@@ -80,7 +80,7 @@ export function CapabilityAuditPanel(): ReactElement {
   const actors = new Set(events.map(event => event.actor)).size
 
   return (
-    <div className="ao-capability-page ao-capability-audit-page">
+    <div className="ao-capability-page ao-capability-audit-page agentops-theme-scope">
       <header className="ao-capability-hero">
         <div className="ao-capability-hero-copy">
           <div className="ao-capability-kicker">{copy['audit.kicker']}</div>

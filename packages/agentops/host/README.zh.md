@@ -1,5 +1,5 @@
 ---
-description: "AgentOps 宿主路由：Agent、调度、归档、表面、会话回放与工具目录端点，集中在一个插件里。"
+description: "AgentOps 宿主路由：Agent、调度、归档、表面与工具目录端点，集中在一个插件里。"
 kind: "package-reference"
 ---
 
@@ -36,6 +36,7 @@ kind: "package-reference"
 | `GET /api/agentops/surfaces` | 生成式 UI 表面清单 |
 | `GET /api/agentops/surfaces/asset?digest=<sha256>` | 与表面一起发布的一张 PNG、JPEG、WebP 或 GIF 内容寻址图片 |
 | `GET /api/agentops/tools` | 旧工具目录及每个工具的 DSH 迁移目标 |
+| `POST /api/agentops/session-fleet` | 请求 Session 的有界消息、委派、回报、任务事件、步数与估算成本 |
 
 定时条目同时固定 `workflow_id` 与 `agent_preset`。到期后为对应 Agent preset 创建会话，并用已保存的输入发送一条固定的 `dag_run` 指令；不再创建通用 `agentops` 调度 Agent，同时要求目标 Agent 不得重跑节点、启动其他工作流、查询业务数据或写知识库。`agent_preset` 为空时，只有工作流中的全部 Agent 节点都指向同一个 preset 才自动推断，否则触发会显式失败。
 
@@ -55,6 +56,10 @@ kind: "package-reference"
 | `src/surfaces.ts` | 表面存储、图片资产、发布路由，以及 `present_content` 工具 |
 | `src/preset-catalog.ts` | 只读 Agent preset 发现与 Skill 依赖就绪检查 |
 | `src/dsh.ts` | 插件入口与路由注册 |
+| `src/session-fleet.ts` | 只读 Session Fleet 详情路由与有界日志折叠 |
+| `src/model-pricing.ts` | 后台拉取 models.dev 价格目录并估算 Session 成本 |
+
+Session Fleet 详情包含 Session 创建时间、`step/start` 步数、有界的逐步 `usagePoints` 与可选的 `costUsd` 估算。成本使用 `modelSelection` 和累计 `tokenUsage`，按 `https://models.dev/api.json` 的列表价格计算；目录拉取完成前可用 DeepSeek 系列内置费率兜底。结果是参考估算，不是供应商账单。价格目录在后台刷新，并在内存中缓存一小时。
 
 工具目录来自 `agentops/mappings/tool-map.yaml`，其中列出每个旧工具的显示名、描述、允许的业务域与是否需要人工审批，并给出替代它的 DSH 插件与工具。没有 DSH 对应物的工具带一条 `note` 说明原因。
 

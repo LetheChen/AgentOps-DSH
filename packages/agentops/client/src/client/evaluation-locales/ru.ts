@@ -3,8 +3,8 @@ import type { EvaluationKey } from './zh.js'
 /** Russian evaluation dashboard copy. */
 export const ru: Record<EvaluationKey, string> = {
   'section.label': 'Центр оценки',
-  'menu.label': 'Выполнение оценки',
-  'page.title': 'Оценка выполнения Agent',
+  'menu.label': 'Обучение агентов',
+  'page.title': 'Обучение агентов',
   'page.description': 'Считать каждый стандарт оценки единственным основанием для выставления баллов, разделяя бизнес-результат, процесс выполнения, качество данных и действительность стандарта, и возвращать проверяемые улучшения в базу знаний.',
   'page.refresh': 'Обновить',
   'page.retry': 'Повторить',

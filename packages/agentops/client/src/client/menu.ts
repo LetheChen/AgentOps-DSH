@@ -11,10 +11,8 @@
  */
 
 import type { AgentKey } from './agent-locales/index.js'
-import type { CollaborationKey } from './collaboration-locales.js'
 import type { WorkflowKey } from './locales.js'
 import type { MenuKey } from './menu-locales.js'
-import type { RunHistoryKey } from './run-history-locales.js'
 import type { SecurityKey } from './security-locales.js'
 import type { EvaluationKey } from './evaluation-locales/index.js'
 import type { TaskMenuKey } from './task-locales.js'
@@ -25,18 +23,15 @@ export type AgentOpsMenuLabel =
   | { readonly namespace: 'agentopsTasks'; readonly key: TaskMenuKey }
   | { readonly namespace: 'agentopsAgents'; readonly key: AgentKey }
   | { readonly namespace: 'agentopsWorkflows'; readonly key: WorkflowKey }
-  | { readonly namespace: 'agentopsCollaboration'; readonly key: CollaborationKey }
-  | { readonly namespace: 'agentopsRuns'; readonly key: RunHistoryKey }
   | { readonly namespace: 'agentopsSecurity'; readonly key: SecurityKey }
   | { readonly namespace: 'agentopsEvaluation'; readonly key: EvaluationKey }
 
 /** The glyph a sidebar entry renders. */
 export type AgentOpsMenuIcon =
   | 'knowledge'
-  | 'collaboration'
   | 'workflows'
   | 'agents'
-  | 'runs'
+  | 'runLog'
   | 'taskBoard'
   | 'taskReport'
   | 'taskInbox'
@@ -50,7 +45,6 @@ export type AgentOpsMenuIcon =
   | 'roles'
   | 'sessions'
   | 'tokens'
-  | 'sessionReplay'
   | 'a2ui'
   | 'schedules'
   | 'skills'
@@ -84,7 +78,7 @@ export interface AgentOpsMenuRow {
   readonly icon: AgentOpsMenuIcon
 }
 
-/** Section holding the agent lifecycle surfaces: collaboration, workflows, and agents. */
+/** Section holding the agent lifecycle surfaces: workflows, agents, and training. */
 export const AGENT_MANAGEMENT_SECTION_ID = 'agent-management'
 
 /** Section holding the task surfaces: task board and task report. */
@@ -92,9 +86,6 @@ export const TASK_MANAGEMENT_SECTION_ID = 'task-management'
 
 /** Section holding the read-only security administration surfaces. */
 export const SECURITY_MANAGEMENT_SECTION_ID = 'security-management'
-
-/** Section holding execution evaluation and knowledge-improvement surfaces. */
-export const EVALUATION_CENTER_SECTION_ID = 'evaluation-center'
 
 /** Section holding runtime observability surfaces. */
 export const OBSERVABILITY_SECTION_ID = 'observability'
@@ -123,12 +114,6 @@ export const AGENTOPS_MENU_SECTIONS: readonly AgentOpsMenuSection[] = [
     label: { namespace: 'agentopsTasks', key: 'section.label' },
   },
   {
-    id: EVALUATION_CENTER_SECTION_ID,
-    order: 56.5,
-    defaultOpen: true,
-    label: { namespace: 'agentopsEvaluation', key: 'section.label' },
-  },
-  {
     id: OBSERVABILITY_SECTION_ID,
     order: 57.5,
     defaultOpen: true,
@@ -152,13 +137,6 @@ export const AGENTOPS_MENU_ROWS: readonly AgentOpsMenuRow[] = [
     icon: 'knowledge',
   },
   {
-    id: 'agentops-collaboration',
-    order: 52,
-    section: AGENT_MANAGEMENT_SECTION_ID,
-    label: { namespace: 'agentopsCollaboration', key: 'sidebar.label' },
-    icon: 'collaboration',
-  },
-  {
     id: 'agentops-workflows',
     order: 53,
     section: AGENT_MANAGEMENT_SECTION_ID,
@@ -177,7 +155,7 @@ export const AGENTOPS_MENU_ROWS: readonly AgentOpsMenuRow[] = [
     order: 57.6,
     section: OBSERVABILITY_SECTION_ID,
     label: { namespace: 'agentopsMenu', key: 'panel.runLog' },
-    icon: 'runs',
+    icon: 'runLog',
   },
   {
     id: 'agentops-capability-audit',
@@ -209,15 +187,15 @@ export const AGENTOPS_MENU_ROWS: readonly AgentOpsMenuRow[] = [
   },
   {
     id: 'agentops-evaluation',
-    order: 56.6,
-    section: EVALUATION_CENTER_SECTION_ID,
+    order: 55,
+    section: AGENT_MANAGEMENT_SECTION_ID,
     label: { namespace: 'agentopsEvaluation', key: 'menu.label' },
     icon: 'evaluation',
   },
   {
     id: 'agentops-monitor',
-    order: 57.5,
-    section: OBSERVABILITY_SECTION_ID,
+    order: 49,
+    section: undefined,
     label: { namespace: 'agentopsMenu', key: 'panel.monitor' },
     icon: 'monitor',
   },

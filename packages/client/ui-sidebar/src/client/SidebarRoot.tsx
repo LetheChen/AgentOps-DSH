@@ -19,7 +19,7 @@
 import { useEffect, useRef, useState } from 'react'
 import clsx from 'clsx'
 import {
-  FishLogo, IconAppsAddOutlineRegular, IconChevronRightOutlineRegular, IconFolderCloseRegular, IconFolderOpenRegular,
+  FishLogo, IconAppsAddOutlineRegular, IconFolderCloseRegular, IconFolderOpenRegular,
   IconNewChatOutlineMedium, IconNewChatOutlineRegular, IconPanelLeftOutlineRegular,
   isDarwinDesktop, Menu, ShortcutKeys, Toast, Tooltip, writeClipboard,
 } from '@deepseek-ai/dsh-client-ui-primitives'
@@ -162,14 +162,7 @@ function PanelSectionRow({ section, open, wide, onToggle }: PanelSectionRowProps
             : <IconFolderCloseRegular size={wide ? 16 : 18} />}
         </span>
         {wide && (
-          <>
-            <span className={clsx(css.panelTitle, css.wide)}>{section.label}</span>
-            <IconChevronRightOutlineRegular
-              className={clsx(css.sectionChevron, open && css.sectionChevronOpen)}
-              size={12}
-              aria-hidden="true"
-            />
-          </>
+          <span className={clsx(css.panelTitle, css.wide)}>{section.label}</span>
         )}
       </button>
     </Tooltip>

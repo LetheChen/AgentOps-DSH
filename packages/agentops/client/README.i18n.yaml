@@ -3,14 +3,14 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write packages/agentops/client/README.md
 /:
-  en: d4c15cc9656e2d98
-  zh: a81a3bbeead4f922
+  en: 13b68c6c9edbeb1e
+  zh: 4854995a3f887684
 /agentops-dsh-client:
   en: 46ea522c20bcf38e
   zh: 9a99ebff77e02470
 /agentops-dsh-client/summary:
-  en: 76604338b7272b67
-  zh: dcd68859c9356060
+  en: c690ecffbec14f0b
+  zh: 65bb68d511726742
 /agentops-dsh-client/table-of-contents:
   en: b563e4ec4727d0de
   zh: 45ad74d8dcb4b58c
@@ -18,8 +18,8 @@
   en: 1e060a013f5f5ec9
   zh: 7043e9a73f777186
 /agentops-dsh-client/understand-the-implementation:
-  en: 2fa372f983590b48
-  zh: 2fc14919f4a12b21
+  en: 791df2a003f7856a
+  zh: 8c9f788b659345d2
 /agentops-dsh-client/further-exploration:
   en: dedeb6834aede6a4
   zh: 0866a6cf1adf031e
@@ -30,8 +30,8 @@
   en: bee21fa3819aaf26
   zh: c8efbecad1688ea5
 /agentops-dsh-client/known-limitations-and-deferred-work:
-  en: 6ef8267ba8586849
-  zh: 8221adc4a5dd30d9
+  en: 20232819a812ed86
+  zh: bd2c968232346ee9
 /agentops-dsh-client/known-limitations-and-deferred-work/dev-note:
   en: e67f633dc6fe7773
   zh: 3bb0c20c93f16f98

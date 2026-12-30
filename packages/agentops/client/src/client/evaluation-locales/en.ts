@@ -3,8 +3,8 @@ import type { EvaluationKey } from './zh.js'
 /** English evaluation dashboard copy. */
 export const en: Record<EvaluationKey, string> = {
   'section.label': 'Evaluation center',
-  'menu.label': 'Execution evaluation',
-  'page.title': 'Agent execution evaluation',
+  'menu.label': 'Agent training',
+  'page.title': 'Agent training',
   'page.description': 'Treat each evaluation standard as the sole scoring authority, separating business outcome, execution process, evidence quality, and standard validity while feeding reviewable improvements into the knowledge guide.',
   'page.refresh': 'Refresh',
   'page.retry': 'Retry',

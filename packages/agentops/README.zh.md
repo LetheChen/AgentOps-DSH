@@ -26,7 +26,7 @@ AgentOps 的业务能力以普通插件的形式运行在 DSH 内。运行环境
 |---|---|
 | [`@agentops/dsh-contracts`](contracts/README.zh.md) | Agent 与工作流定义的解析、校验、序列化，以及唯一的边规则 |
 | [`@agentops/dsh-workspace-layout`](workspace-layout/README.zh.md) | Session cwd 下的规范产物目录与包含校验 |
-| [`@agentops/dsh-host`](host/README.zh.md) | Agent 目录、调度、归档、表面、会话回放与工具目录路由 |
+| [`@agentops/dsh-host`](host/README.zh.md) | Agent 目录、调度、归档、表面与工具目录路由 |
 | [`@agentops/dsh-dag`](dag/README.zh.md) | 工作流校验、分层调度，每个节点一个 subagent |
 | [`@agentops/dsh-db`](db/README.zh.md) | 表白名单之后的只读审计查询 |
 | [`@agentops/dsh-knowledge`](knowledge/README.zh.md) | 知识空间、分块、BM25 检索与模型工具 |

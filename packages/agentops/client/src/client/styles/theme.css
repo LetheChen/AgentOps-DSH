@@ -1,28 +1,57 @@
+/* Warm dark-gold host palette, applied only while the dark theme is active. */
+body[data-ds-dark-theme] {
+  --dsw-static-neutral-bluish-1000: rgb(17, 14, 9);
+  --dsw-static-neutral-bluish-950: rgb(24, 20, 14);
+  --dsw-static-neutral-bluish-900: rgb(31, 26, 18);
+  --dsw-static-neutral-bluish-875: rgb(38, 32, 22);
+  --dsw-static-neutral-bluish-850: rgb(44, 37, 26);
+  --dsw-static-neutral-bluish-800: rgb(52, 44, 31);
+  --dsw-static-neutral-bluish-750: rgb(64, 54, 38);
+  --dsw-static-neutral-bluish-700: rgb(82, 70, 50);
+  --dsw-static-neutral-bluish-600: rgb(118, 104, 79);
+  --dsw-static-neutral-bluish-500: rgb(153, 139, 114);
+  --dsw-static-neutral-bluish-400: rgb(189, 176, 153);
+  --dsw-static-neutral-bluish-300: rgb(216, 206, 187);
+  --dsw-static-neutral-bluish-200: rgb(231, 224, 211);
+  --dsw-static-neutral-bluish-100: rgb(242, 237, 226);
+  --dsw-static-neutral-bluish-50: rgb(248, 245, 238);
+  --dsw-static-neutral-bluish-00: rgb(255, 252, 246);
+  --dsw-static-neutral-850: rgb(44, 37, 26);
+  --dsw-static-neutral-800: rgb(52, 44, 31);
+  --dsw-static-neutral-700: rgb(82, 70, 50);
+  --dsw-alias-border-inverted2: rgba(245, 221, 177, 0.08);
+  --dsw-alias-border-inverted: rgba(245, 221, 177, 0.06);
+  --dsw-alias-border-l1: rgba(245, 221, 177, 0.08);
+  --dsw-alias-border-l2: rgba(245, 221, 177, 0.14);
+  --dsw-alias-border-l3: rgba(245, 221, 177, 0.19);
+  --dsw-alias-border-l4: rgba(245, 221, 177, 0.25);
+}
+
 .agentops-surface[data-theme="dark"],
 .agentops-theme-scope[data-theme="dark"] {
-/* ── Background surfaces ── */
-  --color-bg-base: #151517;
-  --color-bg-surface: #232324;
-  --color-bg-elevated: #2C2C2E;
-  --color-bg-hover: #353537;
+/* ── Background surfaces (deep warm gold) ── */
+  --color-bg-base: #19150F;
+  --color-bg-surface: #262117;
+  --color-bg-elevated: #30291D;
+  --color-bg-hover: #3B3223;
 
-  /* ── Primary brand (blue) ── */
-  --color-primary: #6EA0FF;
-  --color-primary-hover: #86B0FF;
-  --color-primary-active: #5B8FEE;
-  --color-primary-tint: rgba(110, 160, 255, 0.14);
-  --color-primary-soft: #9BBDff;
+  /* ── Primary accent ── */
+  --color-primary: #D9A84F;
+  --color-primary-hover: #E7BA68;
+  --color-primary-active: #C69238;
+  --color-primary-tint: rgba(217, 168, 79, 0.16);
+  --color-primary-soft: #E9C57D;
 
   /* ── Text ── */
-  --color-text-primary: #F4F4F5;
-  --color-text-secondary: #C7C8CC;
-  --color-text-tertiary: #93959B;
-  --color-text-on-primary: #151517;
+  --color-text-primary: #F3EBDD;
+  --color-text-secondary: #C8BDA8;
+  --color-text-tertiary: #968A73;
+  --color-text-on-primary: #19150F;
 
   /* ── Borders ── */
-  --color-border-subtle: rgba(255, 255, 255, 0.12);
-  --color-border-default: rgba(255, 255, 255, 0.18);
-  --color-border-strong: rgba(255, 255, 255, 0.26);
+  --color-border-subtle: rgba(245, 221, 177, 0.12);
+  --color-border-default: rgba(245, 221, 177, 0.19);
+  --color-border-strong: rgba(245, 221, 177, 0.28);
 
   /* ── State colors ── */
   --state-success: #10B981;

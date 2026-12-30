@@ -76,9 +76,12 @@ export function createRunListHandler(store: SqliteRunStore): (request: Request) 
 
     const workflow = params.get('workflowId')
     const workflowId = workflow === null || workflow.trim() === '' ? undefined : workflow
+    const session = params.get('sessionId')
+    const sessionId = session === null || session.trim() === '' ? undefined : session.trim()
     const filter = {
       ...(status === undefined ? {} : { status }),
       ...(workflowId === undefined ? {} : { workflowId }),
+      ...(sessionId === undefined ? {} : { sessionId }),
     }
     const body: RunListBody = {
       runs: store.listPage(limit, { ...filter, offset }),

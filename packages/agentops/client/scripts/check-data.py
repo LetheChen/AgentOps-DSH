@@ -12,13 +12,10 @@ CHECKS = {
     "工作流": "() => ({ cards: document.querySelectorAll('.workflow-card').length, verified: [...document.querySelectorAll('.workflow-card .status-pill')].filter(e => e.textContent.includes('已验证')).length })",
     "Agent 管理": "() => ({ cards: document.querySelectorAll('.agent-card').length })",
     "定时计划": "() => ({ rows: document.querySelectorAll('.data-table tbody tr').length })",
-    "运行历史": "() => ({ rows: document.querySelectorAll('.data-table tbody tr').length })",
     "安全与访问": "() => ({ rows: document.querySelectorAll('.data-table tbody tr').length, pills: document.querySelectorAll('.status-pill').length })",
     "监控中心": "() => ({ cards: document.querySelectorAll('.ao-monitor__card').length, agents: document.querySelectorAll('.ao-monitor__agent-card').length, heatCells: document.querySelectorAll('.ao-monitor__heat-cell').length })",
-    "协作可视化": "() => ({ rows: document.querySelectorAll('.data-table tbody tr').length })",
     "任务报告": "() => ({ options: document.querySelectorAll('select option').length, tables: document.querySelectorAll('.data-table').length })",
     "凭证管理": "() => ({ rows: document.querySelectorAll('.data-table tbody tr').length })",
-    "会话回放": "() => ({ items: document.querySelectorAll('.card [role=button]').length, tables: document.querySelectorAll('.data-table').length })",
 }
 
 with sync_playwright() as p:

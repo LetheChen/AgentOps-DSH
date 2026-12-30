@@ -65,11 +65,11 @@ kind: "package-reference"
 
 | 路由 | 行为 |
 |---|---|
-| `GET /api/agentops/runs?limit=&offset=&status=&workflowId=` | 按最新优先返回 `{ runs, total }`；limit 默认 50，范围 1–200 |
+| `GET /api/agentops/runs?limit=&offset=&status=&workflowId=&sessionId=` | 按最新优先返回 `{ runs, total }`；limit 默认 50，范围 1–200 |
 | `GET /api/agentops/run?id=<id>` | 返回一次运行的工作流标识、根错误、节点时间、尝试次数、所选端口与输出 |
 | `GET /api/agentops/run-activity?id=<id>` | 返回一次持久化运行的业务泳道、节点、调度与数据边、时间线和 handoffs |
 
-列表路由的状态筛选接受 `running`、`completed`、`failed` 或 `cancelled`，并与精确工作流标识筛选组合。非法分页或状态参数返回 400。未知详情标识返回 404。
+列表路由的状态筛选接受 `running`、`completed`、`failed` 或 `cancelled`，并与精确工作流标识及会话标识筛选组合；会话筛选匹配运行根归属、尝试父会话或节点子会话。非法分页或状态参数返回 400。未知详情标识返回 404。
 
 `GET /api/agentops/run-activity?id=<id>` 在缺少 id 时返回 `invalid_query`（400），运行不存在时返回 `unknown_run`（404），当前 YAML 不存在时返回 `workflow_missing`（404），YAML 标识与运行标识不一致时返回 `workflow_mismatch`（409），YAML 无法解析或校验失败时返回 `workflow_invalid`（422），未预期失败时返回 `internal_error`（500）。端点读取工作流当前 YAML；运行存储不保存定义 revision，因此无法单凭运行记录重建已删除或已修改的文件。
 

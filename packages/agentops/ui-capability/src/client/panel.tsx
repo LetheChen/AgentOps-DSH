@@ -747,7 +747,7 @@ export function CapabilityPanel({ readPresets }: { readonly readPresets?: Capabi
   const enabledCount = instances.filter(item => item.status === 'enabled').length
 
   return (
-    <div className="ao-page ao-capability-page">
+    <div className="ao-page ao-capability-page agentops-theme-scope">
       <header className="ao-capability-hero">
         <div className="ao-capability-hero-copy">
           <div className="ao-capability-kicker">{t('page.kicker')}</div>

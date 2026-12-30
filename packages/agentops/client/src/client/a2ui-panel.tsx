@@ -14,6 +14,7 @@ import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
 
 import { PAGE_NS } from './page-locales.js'
 import { PageRequestError, PageResponseError, isRecord, readJson } from './page-api.js'
+import { A2uiPanelIcon } from './a2ui-icon.tsx'
 import { SurfaceScreen } from './surface-screen/ScreenBody.tsx'
 
 /** Browser-supplied services for the generative-UI page. */
@@ -239,21 +240,5 @@ export function A2uiPanel({ t, fetchImpl, embedded = false }: A2uiPanelProps): R
         </section>
       )}
     </section>
-  )
-}
-
-/**
- * Render the generative-UI glyph used by the menu entry and record rows.
- * @param props.size - square icon size in CSS pixels.
- * @returns the board SVG.
- */
-export function A2uiPanelIcon({ size = 16 }: { size?: number }): ReactElement {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-      <rect x="3" y="3" width="7" height="7" rx="1.5" />
-      <rect x="14" y="3" width="7" height="7" rx="1.5" />
-      <rect x="3" y="14" width="7" height="7" rx="1.5" />
-      <path d="M14 17.5h7M17.5 14v7" strokeLinecap="round" />
-    </svg>
   )
 }

@@ -43,13 +43,10 @@ PAGES = [
     ("工作流", "个工作流"),
     ("Agent 管理", "身份定义"),
     ("定时计划", "已启用"),
-    ("运行历史", "次运行"),
     ("安全与访问", "Token 用量"),
     ("监控中心", "用量与成本"),
-    ("协作可视化", "主体"),
     ("任务报告", "状态流转"),
     ("凭证管理", "凭据状态"),
-    ("会话回放", "只读回放"),
 ]
 
 REMOVED_APIS = [
@@ -63,7 +60,6 @@ APIS = [
     "/api/agentops/monitor",
     "/api/agentops/activity",
     "/api/agentops/security/users",
-    "/api/agentops/sessions",
     "/api/agentops/knowledge",
     "/api/agentops/workflows",
     "/api/agentops/agents",

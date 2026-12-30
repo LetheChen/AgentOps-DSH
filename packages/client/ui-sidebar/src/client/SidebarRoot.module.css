@@ -606,16 +606,6 @@
   font-weight: 500;
 }
 
-.sectionChevron {
-  flex: none;
-  color: var(--dsw-alias-label-secondary);
-  transition: transform 120ms var(--ds-ease-in-out);
-}
-
-.sectionChevronOpen {
-  transform: rotate(90deg);
-}
-
 .panelSectionRows {
   display: flex;
   flex-direction: column;
@@ -703,9 +693,5 @@
   .railIn .regionArea {
     transition: none;
     animation: none;
-  }
-
-  .sectionChevron {
-    transition: none;
   }
 }

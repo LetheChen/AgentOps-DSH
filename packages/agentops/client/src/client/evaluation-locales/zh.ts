@@ -2,8 +2,8 @@
 
 export const zh = {
   'section.label': '评估中心',
-  'menu.label': '执行评估',
-  'page.title': 'Agent 执行评估',
+  'menu.label': '智能体训练',
+  'page.title': '智能体训练',
   'page.description': '以评估标准为唯一评分依据，分离业务结果、执行过程、证据质量和标准有效性，并把可复核的改进沉淀回知识手册。',
   'page.refresh': '刷新',
   'page.retry': '重试',
