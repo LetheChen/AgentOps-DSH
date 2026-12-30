@@ -1,5 +1,9 @@
 # AgentOps-DSH
 
+<p align="center">
+  <img src="brand/lockup-dark.png" alt="AgentOps-DSH · Personal SupAgent" width="720">
+</p>
+
 **中文** | [English](#english)
 
 AgentOps-DSH 是基于 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 构建的开源 AgentOps 发行版，属于衍生项目，并非 DeepSeek AI 官方发布。AgentOps 包位于 [`packages/agentops/`](packages/agentops/)，部署资产位于 [`agentops/`](agentops/)。

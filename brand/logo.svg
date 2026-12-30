@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" fill="none" role="img" aria-labelledby="agentops-logo-title">
+  <title id="agentops-logo-title">AgentOps-DSH</title><defs>
+  <linearGradient id="bg" x1="60" y1="40" x2="470" y2="480" gradientUnits="userSpaceOnUse">
+    <stop offset="0" stop-color="#0A1224"/><stop offset="0.55" stop-color="#111F48"/><stop offset="1" stop-color="#1D3A8A"/>
+  </linearGradient>
+  <radialGradient id="glow" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(105 75) rotate(38) scale(420 340)">
+    <stop offset="0" stop-color="#7DD3FC" stop-opacity="0.26"/><stop offset="0.55" stop-color="#38BDF8" stop-opacity="0.06"/><stop offset="1" stop-color="#38BDF8" stop-opacity="0"/>
+  </radialGradient>
+  <linearGradient id="cy" x1="0" y1="0" x2="0.9" y2="1">
+    <stop offset="0" stop-color="#BAE6FD"/><stop offset="1" stop-color="#38BDF8"/>
+  </linearGradient>
+  <linearGradient id="am" x1="0" y1="0" x2="0.9" y2="1">
+    <stop offset="0" stop-color="#FDE68A"/><stop offset="1" stop-color="#F59E0B"/>
+  </linearGradient>
+  <linearGradient id="ice" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#D5DEEB"/>
+  </linearGradient>
+  <filter id="soft" x="-30%" y="-30%" width="160%" height="170%">
+    <feDropShadow dx="0" dy="8" stdDeviation="9" flood-color="#040A18" flood-opacity="0.42"/>
+  </filter>
+  <filter id="soft2" x="-40%" y="-40%" width="180%" height="180%">
+    <feDropShadow dx="0" dy="11" stdDeviation="13" flood-color="#040A18" flood-opacity="0.48"/>
+  </filter>
+  <filter id="stud" x="-60%" y="-60%" width="220%" height="240%">
+    <feDropShadow dx="0" dy="4" stdDeviation="3" flood-color="#040A18" flood-opacity="0.35"/>
+  </filter>
+<mask id="sock2" maskUnits="userSpaceOnUse" x="180" y="240" width="160" height="170"><rect x="214" y="262" width="84" height="118" rx="20" fill="#fff"/><circle cx="214" cy="318" r="18" fill="#000"/></mask><mask id="sock3" maskUnits="userSpaceOnUse" x="280" y="240" width="160" height="170"><rect x="314" y="262" width="84" height="118" rx="20" fill="#fff"/><circle cx="314" cy="318" r="18" fill="#000"/></mask></defs><rect width="512" height="512" rx="116" fill="url(#bg)"/><rect width="512" height="512" rx="116" fill="url(#glow)"/><rect x="3" y="3" width="506" height="506" rx="113" fill="none" stroke="#E2E8F0" stroke-opacity="0.10" stroke-width="6"/><rect x="88" y="100" width="336" height="312" rx="54" fill="none" stroke="#F8FAFC" stroke-width="24" filter="url(#soft)"/><g filter="url(#soft)"><rect x="114" y="150" width="284" height="54" rx="16" fill="url(#am)"/></g><circle cx="150" cy="150" r="14" fill="#FFFFFF" fill-opacity="0.88" filter="url(#stud)"/><circle cx="192" cy="150" r="14" fill="#FFFFFF" fill-opacity="0.88" filter="url(#stud)"/><rect x="232" y="170" width="120" height="14" rx="7" fill="#0A1224" opacity="0.78"/><rect x="114" y="262" width="84" height="118" rx="20" fill="url(#cy)" filter="url(#soft)"/><circle cx="198" cy="318" r="16" fill="url(#cy)"/><rect x="134" y="306" width="44" height="12" rx="6" fill="#0A1224" opacity="0.72"/><rect x="134" y="328" width="28" height="12" rx="6" fill="#0A1224" opacity="0.30"/><circle cx="156" cy="262" r="15" fill="#FFFFFF" fill-opacity="0.88" filter="url(#stud)"/><rect x="214" y="262" width="84" height="118" rx="20" fill="url(#ice)" mask="url(#sock2)" filter="url(#soft)"/><circle cx="298" cy="318" r="16" fill="url(#ice)"/><rect x="234" y="306" width="44" height="12" rx="6" fill="#0A1224" opacity="0.72"/><rect x="234" y="328" width="28" height="12" rx="6" fill="#0A1224" opacity="0.30"/><circle cx="256" cy="262" r="15" fill="#FFFFFF" fill-opacity="0.88" filter="url(#stud)"/><rect x="314" y="262" width="84" height="118" rx="20" fill="url(#am)" mask="url(#sock3)" filter="url(#soft)"/><rect x="334" y="306" width="44" height="12" rx="6" fill="#0A1224" opacity="0.72"/><rect x="334" y="328" width="28" height="12" rx="6" fill="#0A1224" opacity="0.30"/><circle cx="356" cy="262" r="15" fill="#FFFFFF" fill-opacity="0.88" filter="url(#stud)"/></svg>
