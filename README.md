@@ -12,7 +12,7 @@ AgentOps-DSH 是基于 [DeepSeek Harness](https://github.com/deepseek-ai/deepsee
 
 ### 产品总览
 
-**AgentOps-DSH / SupAgent** 是一个开源的多智能体办公调度与治理工作台。用户只面对一个 Manager，由它把工作派发给知识、问数、OA、运维、日志、任务、编码、内容与调研 Agent。
+**AgentOps-DSH / Personal SupAgent** 是基于 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 的开源多智能体办公调度与治理工作台。一个 Manager 入口统一调度工作流编排、知识、问数、OA、运维、日志、任务、编码、内容与调研 Agent；支持企业微信、飞书 Bot；能力以插件装配，凭证加密存储，运行全程留痕。安装一个插件，即可获得一个完整、可扩展的办公平台：自由添加自己的 Agent，把已有 Skill 固化成可视化 DAG 工作流。
 
 #### 核心亮点
 
@@ -142,7 +142,7 @@ AgentOps-DSH is an open-source distribution of AgentOps built on [DeepSeek Harne
 
 ### Product overview
 
-**AgentOps-DSH / SupAgent** is an open-source multi-agent office orchestration and governance workbench. One Manager entry point dispatches work to specialized agents for knowledge, data querying, OA, operations, logs, tasks, coding, content, and research.
+**AgentOps-DSH / Personal SupAgent** is an open-source multi-agent office orchestration and governance workspace built on DeepSeek Harness. A single Manager entry dispatches work across workflow-orchestration, knowledge, data Q&A, OA, operations, log, task, coding, content, and research Agents; WeCom and Feishu bots; capabilities are assembled as plugins, credentials are encrypted at rest, and every run is recorded end to end. Install one plugin for a complete, extensible office platform: add your own Agents and turn existing Skills into visual DAG workflows.
 
 #### Highlights
 
