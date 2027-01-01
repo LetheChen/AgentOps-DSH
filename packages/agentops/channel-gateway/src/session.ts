@@ -70,13 +70,13 @@ declare module '@deepseek-ai/cordis' {
 
 /** Root-owned channel session service shared by platform adapters. */
 export class ChannelSessionService extends Service {
-  static inject = ['agents', 'agentDefaultModel', 'agentPresets', 'permissionPresets', 'sessionTitle', 'workspaceRegistry']
+  static inject = ['agents', 'agentDefaultModel', 'agentPresets', 'permissionPresets', 'sessionTitle']
 
   readonly #handles = new Map<string, AgentHandle>()
   readonly #ensuring = new Map<string, Promise<Agent>>()
 
   /**
-   * @param ctx - Host context carrying Agent, preset, permission, title and workspace services.
+   * @param ctx - Host context carrying Agent, preset, permission and title services.
    */
   constructor(ctx: Context) {
     super(ctx, 'channelSessions')
@@ -115,7 +115,7 @@ export class ChannelSessionService extends Service {
    * @returns true when the Session is archived.
    */
   isArchived(sessionId: string): boolean {
-    return this.ctx.workspaceRegistry.archivedSessionIds.includes(SessionId(sessionId))
+    return this.ctx.get('workspaceRegistry')?.archivedSessionIds.includes(SessionId(sessionId)) ?? false
   }
 
 
@@ -143,10 +143,13 @@ export class ChannelSessionService extends Service {
       return handle.agent
     }
 
-    const workspace = await this.ctx.workspaceRegistry.create(input.workspacePath, input.title)
+    // workspaceRegistry is an optional host service: a profile without it still
+    // activates the gateway and creates the Session at workspacePath directly.
+    const workspaceRegistry = this.ctx.get('workspaceRegistry')
+    const workspace = await workspaceRegistry?.create(input.workspacePath, input.title)
     const handle = await this.ctx.agents.create({
       sessionId,
-      meta: { cwd: workspace.path, agentPreset: preset.id },
+      meta: { cwd: workspace === undefined ? input.workspacePath : workspace.path, agentPreset: preset.id },
       agentOptions,
       setup: async (agentCtx) => {
         await this.ctx.agentPresets.mount(agentCtx, preset.id)
@@ -154,14 +157,16 @@ export class ChannelSessionService extends Service {
     })
     let attached = false
     try {
-      await workspace.attachSession(handle.agent.id)
-      attached = true
+      if (workspace !== undefined) {
+        await workspace.attachSession(handle.agent.id)
+        attached = true
+      }
       this.ctx.permissionPresets.set(handle.agent.session, input.permissionPreset)
       this.ctx.sessionTitle.rename(handle.agent.session, input.title)
       this.#handles.set(String(handle.agent.id), handle)
       return handle.agent
     } catch (error) {
-      if (attached) {
+      if (attached && workspace !== undefined) {
         try {
           await workspace.detachSession(handle.agent.id)
         } catch (rollbackError) {

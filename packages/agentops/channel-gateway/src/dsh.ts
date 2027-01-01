@@ -29,7 +29,6 @@ export const inject = [
   'permissionPresets',
   'sessionTitle',
   'webServer',
-  'workspaceRegistry',
 ]
 
 /** Channel gateway deployment configuration. */

@@ -147,3 +147,40 @@ void test('reports whether the Workspace archive owns a Session', () => {
     void ctx.fiber.dispose()
   }
 })
+
+void test('creates a Session without the optional workspaceRegistry service', async () => {
+  const ctx = new Context()
+  const agent = { id: 'session-a', session: {}, followup() {} }
+  const permissions: string[] = []
+  let mounted: string | undefined
+  let createMeta: { cwd?: string } | undefined
+  ctx.provide('agentDefaultModel', { currentSelection: () => ({ provider: 'test', model: 'test' }) } as never)
+  ctx.provide('agents', {
+    get: () => undefined,
+    resume: async () => { throw new Error('unexpected resume') },
+    create: async (options: { meta: { cwd?: string }; setup: (agentCtx: object) => Promise<void> }) => {
+      createMeta = options.meta
+      await options.setup({})
+      return { agent, dispose: async () => undefined }
+    },
+  } as never)
+  ctx.provide('agentPresets', {
+    resolve: async () => ({ id: 'manager' }),
+    mount: async (_agentCtx: object, id: string) => { mounted = id },
+  } as never)
+  ctx.provide('permissionPresets', {
+    resolve: () => ({}),
+    set: (_session: object, name: string) => { permissions.push(name) },
+  } as never)
+  ctx.provide('sessionTitle', { rename() {}, get: () => undefined } as never)
+  try {
+    const service = new ChannelSessionService(ctx)
+    assert.equal(await service.ensure(input), agent)
+    assert.equal(mounted, 'manager')
+    assert.equal(createMeta?.cwd, 'C:/workspace/manager')
+    assert.deepEqual(permissions, ['standard'])
+    assert.equal(service.isArchived('session-a'), false)
+  } finally {
+    await ctx.fiber.dispose()
+  }
+})
