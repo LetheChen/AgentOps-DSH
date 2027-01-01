@@ -748,9 +748,8 @@ export function CapabilityPanel({ readPresets }: { readonly readPresets?: Capabi
 
   return (
     <div className="ao-page ao-capability-page agentops-theme-scope">
-      <header className="ao-capability-hero">
-        <div className="ao-capability-hero-copy">
-          <div className="ao-capability-kicker">{t('page.kicker')}</div>
+      <header className="ao-page-header">
+        <div className="ao-page-heading">
           <h1 className="ao-page-title">{t('page.title')}</h1>
           <p className="ao-page-description">{t('page.description')}</p>
         </div>

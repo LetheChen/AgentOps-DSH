@@ -81,9 +81,8 @@ export function CapabilityAuditPanel(): ReactElement {
 
   return (
     <div className="ao-capability-page ao-capability-audit-page agentops-theme-scope">
-      <header className="ao-capability-hero">
-        <div className="ao-capability-hero-copy">
-          <div className="ao-capability-kicker">{copy['audit.kicker']}</div>
+      <header className="ao-page-header">
+        <div className="ao-page-heading">
           <h1 className="ao-page-title">{copy['audit.title']}</h1>
           <p className="ao-page-description">{copy['audit.description']}</p>
         </div>

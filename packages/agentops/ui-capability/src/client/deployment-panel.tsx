@@ -505,18 +505,12 @@ export function DeploymentPanel(): React.ReactElement {
 
   return (
     <div className="ao-capability-page ao-deploy-page agentops-theme-scope">
-      <header className="ao-deploy-hero">
-        <div className="ao-deploy-hero-copy">
-          <div className="ao-deploy-eyebrow">{copy['deploy.kicker']}</div>
-          <h1>{copy['deploy.title']}</h1>
-          <p>{copy['deploy.description']}</p>
-          <div className="ao-deploy-hero-meta">
-            <span><strong>{deployments.length}</strong> {copy['deploy.stat.deployments']}</span>
-            <span><strong>{pinnedDeployments.length}</strong> {copy['deploy.stat.pinned']}</span>
-            <span><strong>{sshInstances.length}</strong> {copy['deploy.stat.ssh']}</span>
-          </div>
+      <header className="ao-page-header">
+        <div className="ao-page-heading">
+          <h1 className="ao-page-title">{copy['deploy.title']}</h1>
+          <p className="ao-page-description">{copy['deploy.description']}</p>
         </div>
-        <div className="ao-deploy-hero-actions">
+        <div className="ao-page-actions">
           <button type="button" className="ao-capability-btn secondary" onClick={() => { void load() }} disabled={loading}>{copy['refresh']}</button>
           <button type="button" className="ao-capability-btn secondary" onClick={() => { openNew('build') }}>{copy['deploy.newBuild']}</button>
           <button type="button" className="ao-capability-btn primary" onClick={() => { openNew('deployment') }} disabled={sshInstances.length === 0}>{copy['deploy.new']}</button>

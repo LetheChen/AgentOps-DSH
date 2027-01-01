@@ -256,26 +256,26 @@ export function LogCollectionTab(): ReactElement {
   }
 
   return (
-    <div className="ao-capability-logpanel agentops-theme-scope">
+    <div className="ao-capability-page ao-capability-logpanel agentops-theme-scope">
       {error === null ? null : <div className="ao-capability-error">{error}</div>}
       {notice === null ? null : <div className="ao-capability-notice">{notice}</div>}
 
-      <section className="ao-capability-section ao-log-hero">
-        <div className="ao-capability-loghead">
-          <div>
-            <h2>{copy['logs.title']}</h2>
-            <p className="ao-capability-muted">{copy['logs.description']}</p>
-          </div>
-          <div className="ao-log-head-actions">
-            <label className="ao-capability-checkbox-row">
-              <input type="checkbox" checked={autoRefresh} onChange={(event) => { setAutoRefresh(event.target.checked) }} />
-              <span>{copy['logs.autoRefresh']}</span>
-            </label>
-            <button type="button" className="ao-capability-btn secondary sm" onClick={() => { void load() }}>{copy['logs.refresh']}</button>
-            <button type="button" className="ao-capability-btn primary" onClick={() => { setDraft(newDraft(sshInstances)); setDraftError(null) }}>{copy['logs.new']}</button>
-          </div>
+      <header className="ao-page-header">
+        <div className="ao-page-heading">
+          <h1 className="ao-page-title">{copy['logs.title']}</h1>
+          <p className="ao-page-description">{copy['logs.description']}</p>
         </div>
+        <div className="ao-page-actions ao-log-head-actions">
+          <label className="ao-capability-checkbox-row">
+            <input type="checkbox" checked={autoRefresh} onChange={(event) => { setAutoRefresh(event.target.checked) }} />
+            <span>{copy['logs.autoRefresh']}</span>
+          </label>
+          <button type="button" className="ao-capability-btn secondary sm" onClick={() => { void load() }}>{copy['logs.refresh']}</button>
+          <button type="button" className="ao-capability-btn primary" onClick={() => { setDraft(newDraft(sshInstances)); setDraftError(null) }}>{copy['logs.new']}</button>
+        </div>
+      </header>
 
+      <section className="ao-capability-section">
         <div className="ao-log-summary">
           <div><span>{copy['logs.stat.tasks']}</span><strong>{summary.tasks}</strong></div>
           <div><span>{copy['logs.stat.enabled']}</span><strong>{summary.enabled}</strong></div>

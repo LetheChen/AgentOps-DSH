@@ -198,6 +198,7 @@
 .ao-capability-hero .ao-page-description { max-width: 880px; margin: 8px 0 0; color: var(--dsw-alias-text-secondary); font-size: 12px; line-height: 1.7; }
 
 .ao-capability-stats { display: grid; grid-template-columns: repeat(4, minmax(82px, 1fr)); gap: 10px; }
+.ao-page-header > .ao-capability-stats { flex: 0 0 auto; }
 .ao-capability-stats > div { min-width: 86px; padding: 11px 13px; border: 0.5px solid var(--dsw-alias-border-subtle); border-radius: 11px; corner-shape: round; background: color-mix(in srgb, var(--dsw-alias-bg-elevated) 88%, transparent); }
 .ao-capability-stats strong,
 .ao-capability-stats span { display: block; }
@@ -583,7 +584,7 @@ body[data-ds-dark-theme] .ao-capability-logpanel {
 }
 .ao-capability-table-item input { width: 14px; height: 14px; margin: 0; }
 
-.ao-capability-logpanel { --ao-log-boundary: color-mix(in srgb, var(--dsw-alias-text-primary) 24%, transparent); display: flex; height: 100%; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; flex-direction: column; gap: 18px; padding: 0 4px 28px 0; }
+.ao-capability-logpanel { --ao-log-boundary: color-mix(in srgb, var(--dsw-alias-text-primary) 24%, transparent); display: flex; height: 100%; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; flex-direction: column; gap: 16px; }
 .ao-capability-loghead { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .ao-capability-loghead h2 { margin: 0 0 4px; }
 .ao-capability-loghead p { margin: 0; }
@@ -999,7 +1000,7 @@ body[data-ds-dark-theme] .ao-capability-logpanel {
   .ao-deploy-record-table { min-width: 860px; }
 }
 /* The capability page is a scrolling flex column; top-level deployment regions must keep their content height. */
-.ao-deploy-page > .ao-deploy-hero,
+.ao-deploy-page > .ao-page-header,
 .ao-deploy-page > .ao-deploy-summary-grid,
 .ao-deploy-page > .ao-deploy-section-card,
 .ao-deploy-page > .ao-deploy-lower-layout { flex: 0 0 auto; }
